@@ -53,3 +53,4 @@
 - 2026-11-28: pkt 6: wersja 0.7.0, README.md, `Docs/NexusOpis.md`, komendy testowe oznaczone [CHEAT]/[DEV] (zostają), przycisk "Check on wiki" (BlastCoreWebAPI.OpenInBrowser, AutoFreaks), paczka zdjęć jako CarPhotos BASE v2 osobno; wymaga BlastCoreOS 0.3.0 (G89).
 - 2026-11-28: G89 zaliczony (Check on wiki). Opis Nexusa przepisany od nowa (revamp, `Docs/NexusOpis.md`, zdjęcia z `Docs/zdjeciaPodRelease/`). 0.7.0 pakuje użytkownik, publikacja po TheBucket.
 - 2026-11-28: CHANGELOG.md (root) z pełnym 0.7.0 i skrótem 0.1.0–0.6.0; stary `Docs/changelog.md` usunięty. Koniec dnia: wszystko zapisane przed /clear.
+- 2026-11-28: **0.7.0 wydane.** Paczka: DLL, Resources (avatars, Images bez mail), UserLibs (ImageSharp 3.1.12 + LICENSE); CarPhotos BASE v2 osobno.
