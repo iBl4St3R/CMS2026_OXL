@@ -11,7 +11,7 @@ Mod do gry **Car Mechanic Simulator 2027** (Demo; Unity 6000.3, **IL2CPP**, Melo
 
 | Ścieżka | Co tam jest |
 |---|---|
-| `*.cs` (root) | Kod moda, płasko, 28 plików (~730 KB, w tym `SellerNoteBuilder.cs` 261 KB i `ListingSystem.cs` 86 KB). Mapa i przepływ: `Docs/Design/architecture.md`. |
+| `*.cs` (root) | Kod moda, płasko, 29 plików (~730 KB, w tym `SellerNoteBuilder.cs` 261 KB i `ListingSystem.cs` 86 KB). Mapa i przepływ: `Docs/Design/architecture.md`. |
 | `archetypes.md` | Techniczny opis systemu archetypów (v0.3.0). Źródło prawdy dla logiki cen, uczciwości i zużycia. |
 | `Scripts/` | `_build_check.sh` (kompilacja bez gry), `_check.sh` (sprawdzenie skryptu REPL), skrypty REPL `probe_*.cs` / `try_*.cs`. **Wyłączone z kompilacji w csproj.** |
 | `Docs/Research/Port2027.md` | **Co się zmieniło w API gry 2027** (42 błędy, zamienniki, nowe auta, stan BlastCoreOS). Zacznij od tego. |

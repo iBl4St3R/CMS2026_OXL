@@ -31,6 +31,7 @@
 | `OXLSettings.cs`, `ListingGenConfig.cs` | 13, 2 | Ustawienia (trudność, generacja) w `CMS2026_OXL.cfg`. |
 | `GameTimeProvider.cs` | 6 | Czas gry (`TimeManager` przez refleksję, interpolacja sekund). |
 | `CarListing.cs`, `NullableShim.cs` | | Model ogłoszenia, szim `NullableAttribute`. |
+| `CarDebugReport.cs` | | Debug "Show car details": przybliżony stan układów i wycena gry pod opisem auta (lustro wzorów z `GameBridge`). |
 
 ## Przepływ
 

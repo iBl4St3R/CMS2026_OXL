@@ -23,6 +23,14 @@ namespace CMS2026_OXL
 
         public static void SetInstantDelivery(bool value) { InstantDelivery = value; Save(); }
 
+        // Zakładka Debug w oxl.com/settings (użytkownik 2026-12-01), domyślnie wyłączone. ShowArchetypes: przy "PRIVATE PERSON" archetyp i poziom.
+        // CarDetails: pod opisem auta przybliżony stan układów, ukryte wady i wycena gry (CarDebugReport).
+        public static bool DebugShowArchetypes { get; private set; } = false;
+        public static bool DebugCarDetails { get; private set; } = false;
+
+        public static void SetDebugShowArchetypes(bool value) { DebugShowArchetypes = value; Save(); }
+        public static void SetDebugCarDetails(bool value) { DebugCarDetails = value; Save(); }
+
         public static string FormatMileage(int mileage) => UseMiles
             ? (mileage >= 1000 ? $"{mileage / 1000}k mi" : $"{mileage} mi")
             : (mileage >= 1000 ? $"{mileage * 1609 / 1000 / 1000}k km" : $"{mileage * 1609 / 1000} km");
@@ -111,6 +119,9 @@ namespace CMS2026_OXL
                         case "instant_delivery":
                             InstantDelivery = value.Equals("true", StringComparison.OrdinalIgnoreCase);
                             break;
+
+                        case "debug_show_archetypes": DebugShowArchetypes = value.Equals("true", StringComparison.OrdinalIgnoreCase); break;
+                        case "debug_car_details": DebugCarDetails = value.Equals("true", StringComparison.OrdinalIgnoreCase); break;
 
                         // ── ListingGen — skalary ─────────────────────────────
                         case "lg_max_listings":
@@ -213,6 +224,9 @@ namespace CMS2026_OXL
                     $"use_miles = {UseMiles}\n" +
                     "# instant_delivery: True = parcels arrive at once, False = OXL courier delivers tomorrow or the day after\n" +
                     $"instant_delivery = {InstantDelivery}\n" +
+                    "# debug: seller archetype next to PRIVATE PERSON, car details table under the description\n" +
+                    $"debug_show_archetypes = {DebugShowArchetypes}\n" +
+                    $"debug_car_details = {DebugCarDetails}\n" +
                     "#\n" +
                     "# ── Listing Generation ────────────────────────────────────────────\n" +
                     $"lg_max_listings   = {cfg.MaxListings}\n" +

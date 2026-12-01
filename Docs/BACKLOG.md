@@ -48,7 +48,7 @@
 
 1. **Silniki rzadko.** Szansa na ogłoszenie silnika bardzo mała: silnik to okazja, a dobry silnik (wysoki stan, niska cena) to "okazja z okazji", top z topów. Dziś `EngineShareOfEnginesParts = 0.30` w `ItemListingSystem.cs`.
 2. **Części nie tylko silnikowe.** W "Engines & Parts" także inne drogie części, np. rura wydechowa, zawieszenie, karoseria (dziś próg "droga część" z `MarketCatalog.ExpensivePercentile`; sprawdzić, jakie grupy części faktycznie trafiają).
-3. **Ekonomia cen aut.** Przyjrzeć się cenom kupna na OXL względem ceny sprzedaży auta w grze (po naprawie), tak żeby gracz realnie zarabiał, a Easy / Normal / Hard dawały odczuwalnie różny, ale realny zysk. Potrzebny pomiar w grze (skrypt REPL: wartość auta po naprawie vs cena ogłoszenia wg archetypu).
+3. **Ekonomia cen aut.** Zrobione 2026-12-01: cena od wyceny gry (`AsIsValue`), mnożniki archetypów i przykłady zysku w `Docs/Design/carPrices.md`, test G94. Zostaje: zmierzyć rzeczywisty koszt naprawy (model go szacuje).
 4. **Odpowiedź sprzedającym przez maila** (może później): gracz odpisuje na mail sprzedawcy (`OXLMail`, "Message seller"), np. negocjacja ceny. Sprawdzić, czy `BlastCoreMailAPI` pozwala odpowiadać; jeśli nie, prośba do BlastCoreOS (`Docs/ForOtherRepos/`).
 5. **Pole wyszukiwania** na stronie OXL (`OXLUi.TextField`, `OXLSite.SearchBar`) do poprawy: wygląd i obsługa wpisywania (do ustalenia z użytkownikiem, co dokładnie nie gra; zrzut w `Docs/screens/`).
 

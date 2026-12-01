@@ -62,3 +62,11 @@
 
 - ✔ `PartCatalog.Classify` (tabela z 5 aut 2026) wrzucała nieznane części do `Structural` (krzywa jak blacha). Lacroix Modique R: tylko 13 części mechanicznych poza tabelą (felgi, opony, fotele, drobiazgi). **Bolt Nevada: 72**, w tym prawie cały silnik V8 D.vik (`v8_d62_*`: blok, głowice, wał, łańcuch i paski rozrządu, wtryski, turbo), zapłon z rozdzielaczem, gaźnik, wentylator.
 - Poprawka: gdy ID nie pasuje, `Classify` próbuje bez 1–3 pierwszych członów (prefiks silnika, np. `v8_d62_`, `w_v8_d62_`) i porównuje z tabelą i z nazwami bazowymi jej kluczy (`v8_350_lancuch` -> `lancuch`, niejednoznaczne pominięte), plus kilka nazw ogólnych (cewka zapłonowa, rozdzielacz, wentylator, gaźnik, kompresor, intercooler). Po poprawce z części mechanicznych Bolta w `Structural` zostają tylko koła i fotele (zużycie liczone osobno).
+
+## Wycena auta przez grę (2026-12-01, G94, `Scripts/try_spawnfixed.cs`, `Scripts/probe_carvalue.cs`)
+
+- ✔ `CarLoaderExtension.GetCarValueData(car, -1f)` zwraca `CarValueData`: `CarValue` (cena sprzedaży), `PartsValue`, `FrameValue`, `ConditionBonus` (tylko przy 100%), `NotWorkingCarPenalty`, `CarWorking`, `BodyCondition`, `FrameCondition`, `PartsCondition`, `InteriorCondition`, `CarCompletion`, `BuyPrice`. To ten sam stan wnętrza, co pokazuje zakładka sprzedaży.
+- ✔ Auto po pełnej naprawie (części, karoseria, wnętrze i rama na 100%, bez jazdy próbnej, `CarWorking=false`): Bolt Nevada $39 460 (nowy w katalogu $55 266, 71%), Mayen M5 $53 883 ($72 592, 74%), Katagiri Tamago BP $30 312 ($38 858, 78%). **Rocznik nie zmienia wyceny** (Bolt 1989 i 1990: ta sama kwota).
+- ✔ Bez naprawy wycena rośnie mniej więcej liniowo ze stanem: stan ok. 27% -> 18–20% wyceny po naprawie, 35% -> 28%, 63% -> 47–50%. Przybliżenie: `0.55 × stan × wartość nowego`.
+- ✔ `GetPartPrice(car, part, false)` zależy od stanu części (suma dla Bolta: $5 206 przy 29%, $13 135 przy 63%), czyli to wartość części, nie cena nowej. Komplet części mechanicznych Bolta nowych ok. $18 000–21 000 (wyliczone).
+- ? `CarWorking=true` po jeździe próbnej: czy wycena rośnie (kara `NotWorkingCarPenalty` liczona przy stanie poniżej 100%).

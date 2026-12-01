@@ -51,6 +51,7 @@ namespace CMS2026_OXL
                     sb.AppendLine($"archetype={l.Archetype}");
                     sb.AppendLine($"archetype_level={l.ArchetypeLevel}");
                     sb.AppendLine($"faults={(int)l.Faults}");
+                    sb.AppendLine($"hidden_flaws={l.HiddenFlaws}");
                     sb.AppendLine($"mileage={l.Mileage}");
                     sb.AppendLine($"location={l.Location}");
                     sb.AppendLine($"delivery_hours={l.DeliveryHours}");
@@ -186,6 +187,7 @@ namespace CMS2026_OXL
                         break;
                     case "archetype_level": TrySetInt(val, v => current.ArchetypeLevel = v); break;
                     case "faults": TrySetInt(val, v => current.Faults = (FaultFlags)v); break;
+                    case "hidden_flaws": TrySetInt(val, v => current.HiddenFlaws = v); break;
                     case "mileage": TrySetInt(val, v => current.Mileage = v); break;
                     case "location": current.Location = val.Trim(); break;
                     case "delivery_hours": TrySetInt(val, v => current.DeliveryHours = v); break;

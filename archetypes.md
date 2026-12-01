@@ -71,8 +71,8 @@ Podbite 2026-12-01 po podglądzie 4 aut (~45–50%): użytkownik chce średnio o
 actual × (0.92–1.04) — karoseria odzwierciedla stan faktyczny
 
 ### Cena
-base = widełki z wartości auta w grze wg actual (`ListingSystem.RollPrice`)
-mult = L1: 0.68–0.82×  L2: 0.88–1.00×  L3: 1.00–1.12× (od 2026-12-01)
+base = AsIsValue(actual), czyli wycena gry dla auta w tym stanie (`Docs/Design/carPrices.md`)
+mult = L1: 0.55–0.85×  L2: 0.72–1.00×  L3: 0.88–1.10× (od 2026-12-01)
 rabat za FaultFlags: L1 11%, L2 8%, L3 6% za usterkę (razem 7–48%)
 
 ### Rating / TTL
@@ -142,11 +142,8 @@ Wszystkie levele — zawsze wrak:
 | L3 | 0.00–0.30 |
 
 ### Cena
-base = CalcFairValue(actual)
-disc = L1: 0.20–0.35×   — nie zna wartości, sprzedaje tanio
-L2: 0.40–0.60×   — zna wartość, cena realna za wrak
-L3: 0.50–0.70×   — drożej niż L2 mimo gorszych części
-floor = fair × (L1: 0.32  L2: 0.48  L3: 0.55)  ← instant-flip guard
+base = AsIsValue(actual) (`Docs/Design/carPrices.md`, od 2026-12-01)
+mult = L1: 0.85–1.25×  L2: 0.95–1.35×  L3: 1.05–1.45× (wrak lekko ponad wycenę; naprawa się opłaca, ale słabiej niż u Honest)
 
 ### Rating / TTL
 | Level | Rating | TTL |
@@ -205,8 +202,8 @@ lepiej ukryta katastrofa mechaniczna.
 | L3 | 0.90–0.99 | perfekcyjne, nie do odróżnienia |
 
 ### Cena
-base = CalcFairValue(apparent)  ← wycena od wyglądu, nie mechaniki!
-mult = L1: 0.85–1.00×  L2: 0.90–1.05×  L3: 0.72–0.85× ("okazja")
+base = AsIsValue(apparent)  ← wycena od wyglądu, nie mechaniki! (`Docs/Design/carPrices.md`, od 2026-12-01)
+mult = L1: 0.85–1.05×  L2: 0.88–1.08×  L3: 0.75–0.92× ("okazja")
 
 ### Rating / TTL
 | Level | Rating | TTL |
@@ -254,10 +251,10 @@ rama zniszczona, brak kluczowych elementow np maski, drzwi, pól silnika etc.
 | L3 | 0.62–0.87 | posprzątany, odmalowany |
 
 ### Cena
-base = CalcFairValue(apparent)  ← kłamstwo na poziomie wyceny
-mult = L1: 1.10–1.40× (przepłata = czerwona flaga)
-L2: 0.88–1.10× (rynkowa, brak sygnału)
-L3: 0.75–0.90× ("lekko taniej od Honest")
+base = AsIsValue(apparent)  ← kłamstwo na poziomie wyceny (`Docs/Design/carPrices.md`, od 2026-12-01)
+mult = L1: 0.95–1.25× (przepłata = czerwona flaga)
+L2: 0.80–1.05× (rynkowa, brak sygnału)
+L3: 0.65–0.85× ("lekko taniej od Honest")
 
 ### Rating / TTL
 | Level | Rating | TTL |
@@ -280,16 +277,9 @@ Historia: mileage, year, tablica rejestracyjna
 
 ---
 
-## CalcFairValue — interpolacja ceny rynkowej
+## AsIsValue — wycena gry (od 2026-12-01, zastępuje CalcFairValue)
 
-Używana przez Honest (cena = fair) i jako punkt odniesienia
-dla Dealer/Scammer (cena = fairApparent).
-actual < 0.38 → lerp(honestL1 × 0.25, honestL1, t)
-actual < 0.70 → lerp(honestL1, honestL2, t)
-actual ≥ 0.70 → lerp(honestL2, honestL3, t)
-
-Ceny aut od 2026-11-28 tylko z danych gry: widełki z wartości wersji auta (`carValue`, 10–34% nowego), potem archetyp, stan, rocznik i usterki (`ListingSystem.RollPrice`). `car_spec_*.json` usunięty (`site.md` 19).
-Fallback do `RollPriceFallback()` jeśli brak pliku JSON.
+Podstawa ceny: `wartość nowego × (0.04 + 0.52 × stan)`, czyli tyle, ile gra daje za auto w tym stanie bez naprawy (pomiar `Docs/Research/Market.md`, G94). Rocznik nie wpływa na cenę. `FairValue` w ogłoszeniu = AsIsValue(actual). Cały model i przykłady zysku: `Docs/Design/carPrices.md`.
 
 ---
 
@@ -354,3 +344,23 @@ Od 2026-11-26 (paczka 2027, `CarPhotoPack.ConditionFolder`) folder wynika z `Bod
 | `CarListing.cs` | model danych listingu |
 | `PhotoCondition.cs` | mapowanie archetype → folder zdjęć |
 | `OXLSettings.cs` | Difficulty + PriceMultiplier |
+
+---
+
+## Ukryte wady (od 2026-12-01, decyzja użytkownika)
+
+Odwrotność dobrych niespodzianek: przy dostawie 1–4 losowe części mechaniczne w stanie 40%+ dostają 21–25% (poniżej ok. 20% część nie działa i auto by nie jechało). Gracz ma je znaleźć przy przeglądzie. Liczba losowana przy generowaniu ogłoszenia (`CarListing.HiddenFlaws`, `listings.dat` `hidden_flaws`; stare ogłoszenia bez pola: losowanie przy dostawie). Pomijane: śruby i osłony, świece i filtry, koła.
+
+| Sprzedawca | Ukryte wady |
+|---|---|
+| Honest L1 | 0–1 (nie wie wszystkiego) |
+| Honest L2, L3 | 0 (mają swój "jeden słabszy układ") |
+| Dealer L1 / L2 / L3 | 1–2 / 2–3 / 3–4 |
+| Wrecker, Scammer | 0 (i tak przyjeżdża zniszczone) |
+
+Kod: `GameBridge.RollHiddenFlaws`, `GameBridge.ApplyHiddenFlaws` (po progach odpalania).
+
+## Debug (oxl.com/settings, od 2026-12-01)
+
+- **Show archetypes:** przy "PRIVATE PERSON" archetyp i poziom (auta i przedmioty).
+- **Show car details:** pod opisem auta przybliżony stan układów po dostawie (`CarDebugReport.cs`, te same współczynniki co ścieżki zużycia, środek widełek), usterki, ukryte wady i wycena gry (bez naprawy, po naprawie, koszt naprawy, zysk). Zmiana wzorów zużycia w `GameBridge` = zmiana w `CarDebugReport`.

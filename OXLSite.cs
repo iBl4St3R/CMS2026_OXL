@@ -143,6 +143,9 @@ namespace CMS2026_OXL
             else ctx.Navigate(fallbackUrl);
         }
 
+        // Debug (oxl.com/settings): przy "PRIVATE PERSON" archetyp i poziom sprzedawcy, np. "PRIVATE PERSON - WRECKER LVL 2" (format użytkownika).
+        private static string SellerLabel(SellerArchetype arch, int level) => OXLSettings.DebugShowArchetypes ? $"PRIVATE PERSON - {arch.ToString().ToUpperInvariant()} LVL {level}" : "PRIVATE PERSON";
+
         // ── Router ───────────────────────────────────────────────────────────────
         private static void Build(BlastCoreWebPageContext ctx)
         {
@@ -797,7 +800,7 @@ namespace CMS2026_OXL
             ry += bh + Gap;
 
             var seller = OXLUi.Box(root, rx, ry, rw, 170f, White, 4f);
-            OXLUi.Text(panel, seller, "PRIVATE PERSON", 24f, 20f, rw - 48f, 22f, Dark, 14, true);
+            OXLUi.Text(panel, seller, SellerLabel(l.Archetype, l.Level), 24f, 20f, rw - 48f, 22f, Dark, 14, true);
             var av = ItemListingSystem.LoadAvatar(l.AvatarPath);
             if (av != null) OXLUi.Texture(seller, av, 24f, 56f, 72f, 72f, 36f); else OXLUi.Box(seller, 24f, 56f, 72f, 72f, PhotoBg, 36f);
             int since = 2014 + seed % 12, lastMin = (int)((GameTimeProvider.TotalGameSeconds % 86400.0) / 60.0) - (seed % 90);
@@ -947,6 +950,9 @@ namespace CMS2026_OXL
             float chipRows = 1f;
             { float tx = 0f; foreach (var ch in chips) { float w = 30f + ch.Length * 8f; if (tx + w > lw - 56f) { chipRows++; tx = 0f; } tx += w + 10f; } }
             float dh = 28f + chipRows * 48f + 30f + 44f + lines * 24f + 28f;
+            // Debug "Show car details": przybliżony stan układów pod opisem (CarDebugReport), wysokość doliczona do ramki opisu.
+            var dbg = OXLSettings.DebugCarDetails ? CarDebugReport.Build(l) : null;
+            if (dbg != null) dh += DebugReportHeight(dbg);
             var desc = OXLUi.Box(root, cx, ly, lw, dh, White, 4f);
             float chx = 28f, chy = 28f;
             foreach (var ch in chips)
@@ -960,6 +966,7 @@ namespace CMS2026_OXL
             chy += 48f + 30f;
             OXLUi.Text(panel, desc, "Description", 28f, chy, lw - 56f, 36f, Dark, 24, true);
             OXLUi.Text(panel, desc, OXLUi.ReadableOnWhite(l.SellerNote, Dark), 28f, chy + 44f, lw - 56f, lines * 24f + 8f, Dark, 16, false, TextAnchor.UpperLeft, true);
+            if (dbg != null) DrawDebugReport(panel, desc, dbg, l, 28f, chy + 44f + lines * 24f + 28f, lw - 56f);
             ly += dh;
 
             float ry = y;
@@ -1001,7 +1008,7 @@ namespace CMS2026_OXL
             ry += bh + Gap;
 
             var seller = OXLUi.Box(root, rx, ry, rw, 170f, White, 4f);
-            OXLUi.Text(panel, seller, "PRIVATE PERSON", 24f, 20f, rw - 48f, 22f, Dark, 14, true);
+            OXLUi.Text(panel, seller, SellerLabel(l.Archetype, l.ArchetypeLevel), 24f, 20f, rw - 48f, 22f, Dark, 14, true);
             var av = ItemListingSystem.LoadAvatar(l.AvatarPath);
             if (av != null) OXLUi.Texture(seller, av, 24f, 56f, 72f, 72f, 36f); else OXLUi.Box(seller, 24f, 56f, 72f, 72f, PhotoBg, 36f);
             int since = 2014 + seed % 12, lastMin = (int)((GameTimeProvider.TotalGameSeconds % 86400.0) / 60.0) - (seed % 90);
@@ -1040,6 +1047,49 @@ namespace CMS2026_OXL
                 end = Cards(panel, ctx, root, more, cx, cw, end + 50f, 4);
             }
             return end;
+        }
+
+        // ── Debug: tabela stanu auta pod opisem (wygląd jak raport CarRentalCompany: nazwa, pasek, procent) ──
+        private static float DebugReportHeight(CarDebugReport.Report r) => 20f + 40f + 26f + r.Rows.Count * 30f + 12f + r.Notes.Count * 24f + 16f + 5 * 26f;
+
+        private static void DrawDebugReport(UIPanel panel, object box, CarDebugReport.Report r, CarListing l, float x, float y, float w)
+        {
+            OXLUi.Box(box, x, y, w, 1f, Line);
+            y += 20f;
+            OXLUi.Text(panel, box, $"Debug: car details ({l.Archetype} LVL {l.ArchetypeLevel})", x, y, w, 32f, BadInk, 20, true);
+            y += 40f;
+            OXLUi.Text(panel, box, $"Estimated condition after delivery, from the wear formulas (rough, every part is rolled at delivery). Actual {l.ActualCondition:P0}, stated {l.ApparentCondition:P0}.", x, y, w, 22f, Muted, 12, false, TextAnchor.UpperLeft, true);
+            y += 26f;
+            float bw = w - 200f - 80f;
+            foreach (var (name, v) in r.Rows.Prepend(("Overall", r.Overall)))
+            {
+                int pct = Mathf.RoundToInt(v * 100f);
+                var col = pct < 35 ? BadInk : pct < 65 ? OXLUi.Hex("#C9A227") : OkInk;
+                OXLUi.Text(panel, box, name, x, y, 190f, 26f, Dark, 14, name == "Overall");
+                OXLUi.Box(box, x + 200f, y + 8f, bw, 10f, PhotoBg, 5f);
+                OXLUi.Box(box, x + 200f, y + 8f, Math.Max(6f, bw * Mathf.Clamp01(v)), 10f, col, 5f);
+                OXLUi.Text(panel, box, $"about {pct}%", x + 200f + bw + 10f, y, 70f, 26f, col, 14, true);
+                y += 30f;
+            }
+            y += 12f;
+            foreach (var n in r.Notes) { OXLUi.Text(panel, box, n, x, y, w, 22f, Dark, 13, false, TextAnchor.UpperLeft, true); y += 24f; }
+            y += 16f;
+            if (r.NewValue <= 0) { OXLUi.Text(panel, box, "Game value unknown for this car version.", x, y, w, 24f, Muted, 14); return; }
+            var lines = new[]
+            {
+                ($"Game pays for it as is (about {r.Overall:P0})", r.AsIs, Dark),
+                ("Game pays after a full repair", r.Repaired, Dark),
+                ("Repair cost (rough)", -r.RepairCost, Muted),
+                ("Listing price", -l.Price, Muted),
+                ("Profit after repair and sale", r.Profit, r.Profit >= 0 ? OkInk : BadInk),
+            };
+            foreach (var (label, money, col) in lines)
+            {
+                bool last = label.StartsWith("Profit");
+                OXLUi.Text(panel, box, label, x, y, w - 160f, 24f, col, 14, last);
+                OXLUi.Text(panel, box, (money < 0 ? "-$" : "$") + Math.Abs(money).ToString("N0"), x + w - 160f, y, 160f, 24f, col, 14, last, TextAnchor.MiddleRight);
+                y += 26f;
+            }
         }
 
         // Nazwa koloru dla gracza z koloru fabrycznego ("#7A745F" nic nie mówi): odcień, nasycenie i jasność na kilka prostych nazw.
@@ -1089,6 +1139,15 @@ namespace CMS2026_OXL
                 string hint = a == 3 ? "Level 1 is obvious, level 3 lies about specs. Items only have levels 1 and 2." : "Percent of seller experience levels. Always 100% in total.";
                 y = Shares(panel, ctx, root, cx, w, y, "lvl" + a, archNames[a] + " levels", hint, new[] { "Level 1", "Level 2", "Level 3" }, gc.LvlWeights[a]);
             }
+
+            // Zakładka Debug na samym dole (użytkownik 2026-12-01), wszystko domyślnie wyłączone.
+            y += 24f;
+            OXLUi.Text(panel, root, "Debug", cx, y, cw, 40f, Dark, 28, true);
+            y += 56f;
+            y = Option(panel, ctx, root, cx, w, y, "Show archetypes", "Shows the seller type and level next to PRIVATE PERSON on every listing.",
+                new[] { ("Off", !OXLSettings.DebugShowArchetypes, (Action)(() => OXLSettings.SetDebugShowArchetypes(false))), ("On", OXLSettings.DebugShowArchetypes, (Action)(() => OXLSettings.SetDebugShowArchetypes(true))) });
+            y = Option(panel, ctx, root, cx, w, y, "Show car details", "Under the car description: estimated condition of each system, hidden flaws and what the game pays for the car.",
+                new[] { ("Off", !OXLSettings.DebugCarDetails, (Action)(() => OXLSettings.SetDebugCarDetails(false))), ("On", OXLSettings.DebugCarDetails, (Action)(() => OXLSettings.SetDebugCarDetails(true))) });
             return y;
         }
 

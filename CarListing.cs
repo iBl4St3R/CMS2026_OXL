@@ -71,6 +71,10 @@ namespace CMS2026_OXL
         public float FakeHpMult { get; set; }
         public FaultFlags Faults { get; set; } = FaultFlags.None;
 
+        // Ukryte wady (użytkownik 2026-12-01): tyle losowych części przyjeżdża zbitych do 21–25% (auto dalej jeździ), gracz musi je znaleźć.
+        // -1 = ogłoszenie sprzed tej zmiany, liczba losowana przy dostawie (GameBridge.RollHiddenFlaws).
+        public int HiddenFlaws { get; set; } = -1;
+
         /// <summary>Uczciwa wartość rynkowa na podstawie actual condition + roku. Niezależna od archetype.</summary>
         public int FairValue { get; set; }
 

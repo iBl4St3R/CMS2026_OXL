@@ -422,6 +422,9 @@ namespace CMS2026_OXL
                 cl.ClearEnginePartsConditionCache();
             }
 
+            // Ukryte wady po progach odpalania: zbita część na 21–25% nie unieruchamia auta, więc może być też w układzie zapłonu.
+            ApplyHiddenFlaws(cl, listing, ip);
+
             // ── KROK 4: Chassis — absolutnie ostatni krok ─────────────────────────
             float chassisTarget = listing.Archetype switch
             {
@@ -910,6 +913,7 @@ namespace CMS2026_OXL
                     }
                 }
 
+                ApplyHiddenFlaws(cl, listing, ip);
                 cl.ClearEnginePartsConditionCache();
             }
 
@@ -1262,6 +1266,47 @@ namespace CMS2026_OXL
 				OXLLog.Msg($"[OXL:WEAR] interior={value:P0} read={Il2CppCMS.Core.Car.CarLoaderExtension.GetInteriorAverageCondition(cl):P0}");
 			}
 			catch (Exception ex) { OXLPlugin.Log.Msg($"[OXL:WEAR] SetInteriorCondition failed: {ex.Message}"); }
+		}
+
+		// ── Ukryte wady (użytkownik 2026-12-01) ─────────────────────────────────────────
+		// Odwrotność "dobrych niespodzianek": 1–4 losowe części mechaniczne w dobrym stanie przyjeżdżają zbite do 21–25%.
+		// Niżej nie schodzimy, bo poniżej ok. 20% część przestaje działać i auto nie jedzie. Gracz ma je znaleźć przy przeglądzie.
+		// Kto ukrywa: Dealer (to jego sposób na zarobek, im wyższy poziom, tym więcej), Honest L1 czasem jedna (nie wie wszystkiego).
+		// Honest L2/L3 mają już swój "jeden słabszy układ", Wrecker i Scammer i tak przyjeżdżają zniszczone.
+		public static int RollHiddenFlaws(SellerArchetype arch, int level, System.Random rng) => (arch, level) switch
+		{
+			(SellerArchetype.Honest, 1) => rng.Next(0, 2),
+			(SellerArchetype.Dealer, 1) => rng.Next(1, 3),
+			(SellerArchetype.Dealer, 2) => rng.Next(2, 4),
+			(SellerArchetype.Dealer, 3) => rng.Next(3, 5),
+			_ => 0,
+		};
+
+		private static void ApplyHiddenFlaws(Il2CppCMS.Core.Car.CarLoader cl, CarListing listing, Il2CppSystem.Collections.Generic.List<Il2CppCMS.Core.Car.PartScript> ip)
+		{
+			if (ip == null) return;
+			if (listing.HiddenFlaws < 0) listing.HiddenFlaws = RollHiddenFlaws(listing.Archetype, listing.ArchetypeLevel, new System.Random());
+			int want = listing.HiddenFlaws;
+			if (want <= 0) return;
+			int[] order = new int[ip.Count];
+			for (int i = 0; i < ip.Count; i++) order[i] = i;
+			FisherYates(order);
+			int done = 0;
+			for (int k = 0; k < order.Length && done < want; k++)
+			{
+				var p = ip[order[k]];
+				if (p == null) continue;
+				string id = p.id ?? "";
+				var cat = PartCatalog.Classify(id);
+				// Tylko części, których zbicie coś znaczy: nie śruby i osłony, nie świece i filtry (i tak do wymiany), nie koła (widać je od razu).
+				if (cat == WearCat.Hardware || cat == WearCat.Structural || cat == WearCat.SparkPlug || cat == WearCat.FilterOil || cat == WearCat.FilterFuel || cat == WearCat.FilterAir) continue;
+				if (p.Condition < 0.40f) continue;
+				float bad = UnityEngine.Random.Range(0.21f, 0.25f);
+				try { p.SetCondition(bad, false); } catch { continue; }
+				OXLLog.Msg($"[OXL:WEAR] hidden flaw: '{id}' ({cat}) -> {bad:P0}");
+				done++;
+			}
+			OXLLog.Msg($"[OXL:WEAR] hidden flaws {done}/{want} ({listing.Archetype} L{listing.ArchetypeLevel})");
 		}
 
 		private static void FisherYates(int[] arr)

@@ -40,7 +40,7 @@ namespace CMS2026_OXL
 		private class CarDef
         {
             public string Make, Model, InternalId;
-            public int MinYear, MaxYear, MinPrice, MaxPrice;
+            public int MinYear, MaxYear, Value;   // Value = wartość nowego auta w grze (carValue wersji)
         }
 
 
@@ -274,8 +274,8 @@ namespace CMS2026_OXL
             var entry = versions[rng.Next(versions.Count)];
             int carConfig = entry.Version;
             int value = Math.Max(1000, entry.Price);
-            // Widełki ceny auta z wartości wersji w grze (carValue): używane 10–34% wartości nowego, potem archetyp i stan (RollPrice).
-            var def = new CarDef { Make = entry.Make, Model = entry.Model, InternalId = entry.CarId, MinYear = entry.YearMin, MaxYear = Math.Max(entry.YearMin, entry.YearMax), MinPrice = value / 10, MaxPrice = value * 34 / 100 };
+            // Cena auta z wartości wersji w grze (carValue) i stanu, tak jak gra wycenia auto (AsIsValue), potem archetyp (RollPrice).
+            var def = new CarDef { Make = entry.Make, Model = entry.Model, InternalId = entry.CarId, MinYear = entry.YearMin, MaxYear = Math.Max(entry.YearMin, entry.YearMax), Value = value };
             int year = rng.Next(def.MinYear, def.MaxYear + 1);
 
             // ── Kolor: losowy kolor fabryczny wersji ("#RRGGBB"); paczka zdjęć niżej może go zmienić na kolor ze zdjęć ──
@@ -302,10 +302,8 @@ namespace CMS2026_OXL
             float bodyCondition = RollBodyCondition(archetype, level, actual, rng);
 
             // ── Cena ───────────────────────────────────────────────────────────
-            int price = RollPrice(def, archetype, level, apparent, actual, year, faults, rng);
-            int fairValue = Mathf.Max(300, Mathf.RoundToInt(
-                Mathf.Lerp(def.MinPrice, def.MaxPrice, actual) * YearFactor(year)
-                * OXLSettings.PriceMultiplier / 50f) * 50);
+            int price = RollPrice(def, archetype, level, apparent, actual, faults, rng);
+            int fairValue = Mathf.Max(300, Mathf.RoundToInt(AsIsValue(def.Value, actual) * OXLSettings.PriceMultiplier / 50f) * 50);
 
             OXLLog.Msg($"[OXL:PRICE] ── PRICE CALC ──────────────────────────────");
             OXLLog.Msg($"[OXL:PRICE] Car:       {def.Make} {def.Model} {year} (game value ${value:N0})");
@@ -338,6 +336,7 @@ namespace CMS2026_OXL
                 Archetype = archetype,
                 ArchetypeLevel = level,
                 Faults = faults,
+                HiddenFlaws = GameBridge.RollHiddenFlaws(archetype, level, rng),
 				SellerNote = "",
                 ExpiresAt = _gameTime + ttl,
                 InternalId = def.InternalId + "_" + rng.Next(1000, 9999),
@@ -518,40 +517,46 @@ namespace CMS2026_OXL
         }
 
         // ══════════════════════════════════════════════════════════════════════════
-        //  PRICE: widełki z wartości wersji auta w grze (carValue), archetyp, stan, rocznik i usterki
+        //  PRICE: wycena gry dla auta w tym stanie (AsIsValue), mnożnik archetypu, usterki (Docs/Design/carPrices.md)
         // ══════════════════════════════════════════════════════════════════════════
         private static int RollPrice(
             CarDef def, SellerArchetype arch, int level,
-            float apparent, float actual, int year, FaultFlags faults, Random rng)
+            float apparent, float actual, FaultFlags faults, Random rng)
         {
-            float ageFactor = YearFactor(year);
+            // Dealer i scammer liczą od wyglądu (kłamstwo w cenie), reszta od prawdziwego stanu.
             float baseCondition = (arch == SellerArchetype.Dealer || arch == SellerArchetype.Scammer)
                 ? apparent : actual;
-            float basePricef = Mathf.Lerp(def.MinPrice, def.MaxPrice, baseCondition) * ageFactor;
+            float basePricef = AsIsValue(def.Value, baseCondition);
 
+            // Szerokie, zachodzące na siebie widełki: sama cena nie zdradza sprzedawcy, gracz porównuje ogłoszenia i uczy się,
+            // co jest okazją (Honest), co słabym wyborem (Dealer, Wrecker), a co karą (Scammer). Użytkownik 2026-12-01.
             float mult = (arch, level) switch
             {
-                // Honest L1 = najlepsza okazja na rynku (nie zna wartości auta), L3 = uczciwa cena za pewność.
-                (SellerArchetype.Honest, 1) => (float)(0.68 + rng.NextDouble() * 0.14),
-                (SellerArchetype.Honest, 2) => (float)(0.88 + rng.NextDouble() * 0.12),
-                (SellerArchetype.Honest, 3) => (float)(1.00 + rng.NextDouble() * 0.12),
-                (SellerArchetype.Wrecker, 1) => (float)(0.72 + rng.NextDouble() * 0.28),
-                (SellerArchetype.Wrecker, 2) => (float)(0.58 + rng.NextDouble() * 0.28),
-                (SellerArchetype.Wrecker, 3) => (float)(0.45 + rng.NextDouble() * 0.75),
-                (SellerArchetype.Dealer, 1) => (float)(1.68 + rng.NextDouble() * 0.30),
-                (SellerArchetype.Dealer, 2) => (float)(1.95 + rng.NextDouble() * 0.35),
-                (SellerArchetype.Dealer, 3) => (float)(2.30 + rng.NextDouble() * 0.40),
-                (SellerArchetype.Scammer, 1) => (float)(0.65 + rng.NextDouble() * 0.25),
-                (SellerArchetype.Scammer, 2) => (float)(0.88 + rng.NextDouble() * 0.30),
-                (SellerArchetype.Scammer, 3) => (float)(1.08 + rng.NextDouble() * 0.40),
+                // Honest: poniżej wyceny gry. L1 nie zna wartości auta (najlepsza okazja), L3 bierze uczciwą cenę za pewność.
+                (SellerArchetype.Honest, 1) => (float)(0.55 + rng.NextDouble() * 0.30),
+                (SellerArchetype.Honest, 2) => (float)(0.72 + rng.NextDouble() * 0.28),
+                (SellerArchetype.Honest, 3) => (float)(0.88 + rng.NextDouble() * 0.22),
+                // Wrecker: wrak lekko ponad wycenę; naprawa nadal się opłaca, ale słabiej niż u Honest.
+                (SellerArchetype.Wrecker, 1) => (float)(0.85 + rng.NextDouble() * 0.40),
+                (SellerArchetype.Wrecker, 2) => (float)(0.95 + rng.NextDouble() * 0.40),
+                (SellerArchetype.Wrecker, 3) => (float)(1.05 + rng.NextDouble() * 0.40),
+                // Dealer: cena za wygląd, mechanika dużo gorsza. Po naprawie wychodzi na zero albo lekko na minus; L3 udaje okazję.
+                (SellerArchetype.Dealer, 1) => (float)(0.85 + rng.NextDouble() * 0.20),
+                (SellerArchetype.Dealer, 2) => (float)(0.88 + rng.NextDouble() * 0.20),
+                (SellerArchetype.Dealer, 3) => (float)(0.75 + rng.NextDouble() * 0.17),
+                // Scammer: cena za wygląd, przyjeżdża wrak. L1 przepłacony (czerwona flaga), L3 "lekko taniej od Honest".
+                (SellerArchetype.Scammer, 1) => (float)(0.95 + rng.NextDouble() * 0.30),
+                (SellerArchetype.Scammer, 2) => (float)(0.80 + rng.NextDouble() * 0.25),
+                (SellerArchetype.Scammer, 3) => (float)(0.65 + rng.NextDouble() * 0.20),
                 _ => 1.0f,
             };
 
             float noise = 1f + (float)(rng.NextDouble() * 0.06 - 0.03);
             int price = Mathf.RoundToInt(basePricef * mult * noise * OXLSettings.PriceMultiplier / 50f) * 50;
 
-            int scaledMin = Math.Max(300, Mathf.RoundToInt(def.MinPrice * OXLSettings.PriceMultiplier * 0.25f));
-            int scaledMax = Mathf.RoundToInt(def.MaxPrice * OXLSettings.PriceMultiplier * 2.2f);
+            // Nigdy poniżej ceny złomu ani powyżej wartości nowego auta.
+            int scaledMin = Math.Max(300, Mathf.RoundToInt(def.Value * 0.03f * OXLSettings.PriceMultiplier));
+            int scaledMax = Mathf.RoundToInt(def.Value * 0.90f * OXLSettings.PriceMultiplier);
             price = Mathf.Clamp(price, scaledMin, scaledMax);
 
             if (arch == SellerArchetype.Honest && faults != FaultFlags.None)
@@ -565,9 +570,11 @@ namespace CMS2026_OXL
             return Mathf.Max(price, 300);
         }
 
-        // ~1.2% deprecjacji rocznie — max 50% wartości bazowej (nawet 40-letnie auto ma swój floor)
-        private static float YearFactor(int year) =>
-            Mathf.Clamp(1.0f - (2026 - year) * 0.012f, 0.50f, 1.0f);
+        // Ile gra daje za auto w tym stanie, bez naprawy (pomiar G94 2026-12-01, GetCarValueData na Bolcie, Mayenie i Katagiri):
+        // ok. 0.55 x stan x wartość nowego (stan 25% -> ~19% wyceny po naprawie, 63% -> ~48%); auto po naprawie ~0.71–0.78 wartości nowego.
+        // Gra nie patrzy na rocznik, więc OXL też nie (dawny YearFactor obniżał auta z demo o 20–45%). Dolne 4% to wartość złomu.
+        internal static float AsIsValue(int newValue, float condition) =>
+            newValue * (0.04f + 0.52f * Mathf.Clamp01(condition));
 
         private static int CountBits(int v) { int c = 0; while (v != 0) { c += v & 1; v >>= 1; } return c; }
 
