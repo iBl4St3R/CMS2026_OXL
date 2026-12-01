@@ -135,6 +135,14 @@ namespace CMS2026_OXL
                 .ToList();
         }
 
+        // "< Back" na stronie ogłoszenia działa jak Back przeglądarki: gracz wraca na listę w to samo miejsce, w którym kliknął ogłoszenie
+        // (BlastCoreOS 2026-12-01 pamięta przewinięcie w historii). Starsza przeglądarka (pola null) albo brak historii: lista od góry jak wcześniej.
+        private static void GoBackOr(BlastCoreWebPageContext ctx, string fallbackUrl)
+        {
+            if (ctx.GoBack != null && ctx.CanGoBack != null && ctx.CanGoBack()) ctx.GoBack();
+            else ctx.Navigate(fallbackUrl);
+        }
+
         // ── Router ───────────────────────────────────────────────────────────────
         private static void Build(BlastCoreWebPageContext ctx)
         {
@@ -708,7 +716,7 @@ namespace CMS2026_OXL
             string title = string.IsNullOrEmpty(l.Title) ? l.Name : l.Title;
             int seed = OXLUi.StableHash(l.Id + l.SellerNick);
 
-            OXLUi.Button(panel, ctx, root, "<  Back", cx, y, 90f, 30f, Clear, new Color(0, 0, 0, 0.05f), Dark, 16, () => ctx.Navigate(back), 4f);
+            OXLUi.Button(panel, ctx, root, "<  Back", cx, y, 90f, 30f, Clear, new Color(0, 0, 0, 0.05f), Dark, 16, () => GoBackOr(ctx, back), 4f);
             var crumbs = new[] { ("Home", Host), (catName, back), (group, $"{back}?group={group}") };
             float bx = cx + 110f;
             for (int i = 0; i < crumbs.Length; i++)
@@ -853,7 +861,7 @@ namespace CMS2026_OXL
             int seed = OXLUi.StableHash(l.InternalId + l.SellerNick);
             float hoursLeft = (l.ExpiresAt - backend.GetGameTime()) / 3600f;
 
-            OXLUi.Button(panel, ctx, root, "<  Back", cx, y, 90f, 30f, Clear, new Color(0, 0, 0, 0.05f), Dark, 16, () => ctx.Navigate(back), 4f);
+            OXLUi.Button(panel, ctx, root, "<  Back", cx, y, 90f, 30f, Clear, new Color(0, 0, 0, 0.05f), Dark, 16, () => GoBackOr(ctx, back), 4f);
             var crumbs = new[] { ("Home", Host), ("Cars", back), (l.Make, back + "?group=" + Uri.EscapeDataString(l.Make)), (l.Model, back + "?group=" + Uri.EscapeDataString(l.Make) + "&model=" + Uri.EscapeDataString(l.Model)) };
             float bx = cx + 110f;
             for (int i = 0; i < crumbs.Length; i++)

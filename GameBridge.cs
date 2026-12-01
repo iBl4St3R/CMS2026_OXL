@@ -444,6 +444,10 @@ namespace CMS2026_OXL
             }
             catch (Exception ex) { OXLPlugin.Log.Msg($"[OXL:WEAR] SetFrameCondition failed: {ex.Message}"); }
 
+            // Wnętrze: dealer sprząta je pod sprzedaż (lepsze niż karoseria), reszta wg karoserii.
+            float interiorTarget = listing.Archetype == SellerArchetype.Dealer ? Mathf.Clamp(bodyBase + UnityEngine.Random.Range(0.05f, 0.20f), 0.10f, 0.95f) : Mathf.Clamp(bodyBase * UnityEngine.Random.Range(0.85f, 1.0f), 0.05f, 0.95f);
+            SetInteriorCondition(cl, interiorTarget);
+
             // ── Historia pojazdu ──────────────────────────────────────────────────
             ApplyCarHistory(cl, listing);
 
@@ -527,6 +531,7 @@ namespace CMS2026_OXL
                 try { dbg.SetDetailsCondition(0.02f); } catch { }
                 OXLPlugin.Log.Msg("[OXL:WRECKER] Frame + Details → 0.02");
             }
+            SetInteriorCondition(cl, UnityEngine.Random.Range(0.02f, 0.10f));
 
             // ── Krok 5: DrainFluids ───────────────────────────────────────────────
             if (dbg != null)
@@ -671,6 +676,14 @@ namespace CMS2026_OXL
 					OXLLog.Msg($"[OXL:WRECKER-L1] Surprise pass: {done} parts upgraded");
 				}
 
+				// Opony i felgi: pętle wyżej pomijają Structural, a tam PartCatalog wrzuca koła. Wrak ma je zjechane.
+				for (int i = 0; i < ip.Count; i++)
+				{
+					if (ip[i] == null) continue;
+					if (TryWheelWear(ip[i].id, UnityEngine.Random.Range(0.10f, 0.45f), out float wheelWear))
+						try { ip[i].SetCondition(wheelWear, false); } catch { }
+				}
+
 				cl.ClearEnginePartsConditionCache();
 			}
 
@@ -685,6 +698,9 @@ namespace CMS2026_OXL
 				if (dbg != null) dbg.SetFrameCondition(chassisWear);
 			}
 			catch { }
+
+			// Wnętrze wraku: zniszczone, jak reszta auta.
+			SetInteriorCondition(cl, UnityEngine.Random.Range(0.05f, 0.30f));
 
 			ApplyCarHistory(cl, listing);
 			yield return new WaitForFixedUpdate();
@@ -744,7 +760,7 @@ namespace CMS2026_OXL
 					if (ip[i] == null) continue;
 					string id = ip[i].id ?? "";
 					var cat = PartCatalog.Classify(id);
-					float wear = HonestWearForCategory(cat, level, actual, faults, i, ip.Count, indices);
+					float wear = TryWheelWear(id, actual, out float wheelWear) ? wheelWear : HonestWearForCategory(cat, level, actual, faults, i, ip.Count, indices);
 					try { ip[i].SetCondition(wear, false); } catch { }
 				}
 
@@ -906,6 +922,9 @@ namespace CMS2026_OXL
 			}
 			catch { }
 
+			// Wnętrze u uczciwego: takie jak auto, bez sprzątania pod sprzedaż.
+			SetInteriorCondition(cl, Mathf.Clamp(actual * UnityEngine.Random.Range(0.85f, 1.05f), 0.05f, 0.95f));
+
 			ApplyCarHistory(cl, listing);
 			yield return new WaitForFixedUpdate();
 		}
@@ -922,16 +941,7 @@ namespace CMS2026_OXL
                 return baseCondition;
             }
 
-            // ── Opony i felgi — nie ma ich w PartCatalog, obsługujemy tu ─────────
-            // Opony zużywają się jak materiały eksploatacyjne.
-            // Felgi są trwalsze ale też ulegają zużyciu.
-            string idLow = (partId ?? "").ToLower();
-            if (idLow.StartsWith("tire_") || idLow.StartsWith("tire "))
-                return Mathf.Clamp(baseCondition * UnityEngine.Random.Range(0.30f, 0.80f),
-                           Mathf.Max(0.01f, baseCondition * 0.20f), 0.85f);
-            if (idLow.StartsWith("rim_"))
-                return Mathf.Clamp(baseCondition * UnityEngine.Random.Range(0.50f, 0.95f),
-                           Mathf.Max(0.01f, baseCondition * 0.30f), 0.95f);
+            if (TryWheelWear(partId, baseCondition, out float wheelWear)) return wheelWear;
 
             WearCat cat = PartCatalog.Classify(partId);
 
@@ -1205,23 +1215,54 @@ namespace CMS2026_OXL
 			bool isConsumable = cat == WearCat.SparkPlug || cat == WearCat.FilterOil ||
 								cat == WearCat.FilterFuel || cat == WearCat.FilterAir;
 
-			// Materiały eksploatacyjne — zawsze złe (wszystkie levele)
+			// Materiały eksploatacyjne: do wymiany, ale nie zero (świece, filtry to pierwsza robota przy aucie).
 			if (isConsumable)
-				return UnityEngine.Random.Range(0.05f, 0.25f);
+				return UnityEngine.Random.Range(0.10f, 0.40f);
 
-			// Zakresy mechBase per level
+			// Uczciwy sprzedawca: części wokół stanu z ogłoszenia (użytkownik 2026-12-01: wcześniej actual × 0.35–0.75,
+			// czyli ogłoszenie 50% dawało auto ~25%). Poziom = jak dokładnie zna auto: L1 szeroki rozrzut, L3 prawie co do procentu.
 			float lo, hi;
 			switch (level)
 			{
-				case 1: lo = 0.35f; hi = 0.75f; break;  // szeroki rozrzut
-				case 2: lo = 0.35f; hi = 0.60f; break;  // równomierny, bez zaskoczeń
-				default: lo = 0.35f; hi = 0.50f; break;  // L3: wąski, przewidywalny
+				case 1: lo = 0.75f; hi = 1.10f; break;
+				case 2: lo = 0.85f; hi = 1.05f; break;
+				default: lo = 0.92f; hi = 1.04f; break;
 			}
 
-			float base_ = actual * UnityEngine.Random.Range(lo, hi);
-			return Mathf.Clamp(base_, dynFloor, hi + 0.05f);
+			return Mathf.Clamp(actual * UnityEngine.Random.Range(lo, hi), dynFloor, 0.95f);
 		}
 
+
+		// Opony i felgi (2027: "tire_standard", "tire_standard_2", "rim_139"; G90). PartCatalog ich nie zna (Structural = 100%),
+		// dlatego każda ścieżka archetypu pyta tu najpierw. Opony zużywają się jak materiał eksploatacyjny, felgi wolniej.
+		// Gracz widzi w aucie opony i felgi w stanie zbliżonym do reszty auta zamiast zawsze nowych.
+		private static bool TryWheelWear(string partId, float baseCondition, out float wear)
+		{
+			wear = 1f;
+			string idLow = (partId ?? "").ToLower();
+			if (idLow.StartsWith("tire_") || idLow.StartsWith("tire "))
+			{
+				wear = Mathf.Clamp(baseCondition * UnityEngine.Random.Range(0.30f, 0.80f), Mathf.Max(0.01f, baseCondition * 0.20f), 0.85f);
+				return true;
+			}
+			if (idLow.StartsWith("rim_"))
+			{
+				wear = Mathf.Clamp(baseCondition * UnityEngine.Random.Range(0.50f, 0.95f), Mathf.Max(0.01f, baseCondition * 0.30f), 0.95f);
+				return true;
+			}
+			return false;
+		}
+
+		// Wnętrze (fotele, kierownica, deska): gra losuje je sama przy spawnie (wrak 2% miał 86%, G90), OXL ustawia je wg archetypu.
+		private static void SetInteriorCondition(Il2CppCMS.Core.Car.CarLoader cl, float value)
+		{
+			try
+			{
+				Il2CppCMS.Core.Car.CarLoaderExtension.SetInteriorCondition(cl, value);
+				OXLLog.Msg($"[OXL:WEAR] interior={value:P0} read={Il2CppCMS.Core.Car.CarLoaderExtension.GetInteriorAverageCondition(cl):P0}");
+			}
+			catch (Exception ex) { OXLPlugin.Log.Msg($"[OXL:WEAR] SetInteriorCondition failed: {ex.Message}"); }
+		}
 
 		private static void FisherYates(int[] arr)
 		{

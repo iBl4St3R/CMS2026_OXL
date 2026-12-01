@@ -34,6 +34,7 @@
 2. **`BlastCoreGameCarVersion` bez kół** (2026-11-25, G48): `StockEngineAvailable` sprawdza tylko silnik, a zapis psują też felgi i opony spoza wersji gry. OXL sprawdza je sam (`MarketCatalog.VersionsWithMissingWheels`, czyta config z `CarBundleLoader`). Prośba: pole `Available` (silnik + felgi + opony) albo `Rim`/`Tire` z flagą dostępności w publicznym API; wtedy OXL usunie własne sprawdzenie.
 3. ✔ **Kalendarz: dostawy z modów** (2026-11-25): BlastCoreOS dodał `BlastCoreCalendarAPI`, OXL rejestruje dostawcę (`OXLSite.CalendarParcels`), test G51. Pierwotnie: Kalendarz BlastCoreOS czyta tylko `DeliveryManager`, a kurier OXL trzyma paczkę do dnia dostawy. Treść zadania: `Docs/ForOtherRepos/BlastCoreOS_calendarProvider.md`. Po zrobieniu: OXL rejestruje dostawcę z `ItemListingSystem.GetPendingParcels`. Do tego czasu paczkę widać w kalendarzu od północy dnia dostawy, a wcześniej komendą `oxl_parcels`.
 4. ✔ (BlastCoreOS 2026-11-28: kontrakt w `modules.md` "Dane modułów per zapis gry", zdarzenie `BlastCoreProfileStorage.Ready(slot)`, import starych komputerów nie rusza folderów modułów, goale BlastCoreOS G256–G257) **Katalog zapisu gry jako API** (2026-11-28, `site.md` 17): OXL używa `BlastCoreProfileStorage.IsReady`, `Slot`, `DataRoot` (publiczne, ale nie w `modules.md`) i polega na rekurencyjnym kopiowaniu `Session` -> `Saved`. OXL dalej odpytuje `IsReady` co klatkę (działa też ze starszym BlastCoreOS); przejście na zdarzenie `Ready` przy podbiciu minimalnej wersji BlastCoreOS.
+5. ✔ (BlastCoreOS 2026-12-01: `GoBack`, `CanGoBack`, `GetScroll`, `SetScroll` w `BlastCoreWebPageContext`, `modules.md`) **Przeglądarka pamięta scroll przy Back/Forward**. OXL: "< Back" przez `OXLSite.GoBackOr` (G93), działa też ze starszą przeglądarką (pola null).
 
 ## Nowa strona: do zrobienia (2026-11-25)
 
@@ -50,3 +51,10 @@
 3. **Ekonomia cen aut.** Przyjrzeć się cenom kupna na OXL względem ceny sprzedaży auta w grze (po naprawie), tak żeby gracz realnie zarabiał, a Easy / Normal / Hard dawały odczuwalnie różny, ale realny zysk. Potrzebny pomiar w grze (skrypt REPL: wartość auta po naprawie vs cena ogłoszenia wg archetypu).
 4. **Odpowiedź sprzedającym przez maila** (może później): gracz odpisuje na mail sprzedawcy (`OXLMail`, "Message seller"), np. negocjacja ceny. Sprawdzić, czy `BlastCoreMailAPI` pozwala odpowiadać; jeśli nie, prośba do BlastCoreOS (`Docs/ForOtherRepos/`).
 5. **Pole wyszukiwania** na stronie OXL (`OXLUi.TextField`, `OXLSite.SearchBar`) do poprawy: wygląd i obsługa wpisywania (do ustalenia z użytkownikiem, co dokładnie nie gra; zrzut w `Docs/screens/`).
+
+## TODO od użytkownika (2026-12-01)
+
+1. **Powrót z aukcji do tej samej pozycji scrolla.** Zrobione 2026-12-01: Back przeglądarki (BlastCoreOS, sprawdzone przez użytkownika) i "< Back" OXL (`GoBackOr`), test G93.
+2. **Opony zawsze 100%.** Poprawione 2026-12-01 (G90, `GameBridge.TryWheelWear`), czeka na G91.
+3. **Wnętrze zawsze 100%.** Poprawione 2026-12-01 (`GameBridge.SetInteriorCondition` wg archetypu), czeka na G91.
+4. **Rozkład stanu aut i archetypy.** Honest zrobiony 2026-12-01 (`archetypes.md` HONEST: średnio 50–60%, L1 najtańszy, części przy dostawie wokół stanu z ogłoszenia), test G92. Zostaje: czy gracz rozpozna Honest (ocena 3–4 gwiazdki jak Dealer i Wrecker L1, tylko opis) i czy reszta rynku (Dealer, Wrecker) nie jest za słaba.

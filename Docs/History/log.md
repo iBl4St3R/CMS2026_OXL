@@ -54,3 +54,7 @@
 - 2026-11-28: G89 zaliczony (Check on wiki). Opis Nexusa przepisany od nowa (revamp, `Docs/NexusOpis.md`, zdjęcia z `Docs/zdjeciaPodRelease/`). 0.7.0 pakuje użytkownik, publikacja po TheBucket.
 - 2026-11-28: CHANGELOG.md (root) z pełnym 0.7.0 i skrótem 0.1.0–0.6.0; stary `Docs/changelog.md` usunięty. Koniec dnia: wszystko zapisane przed /clear.
 - 2026-11-28: **0.7.0 wydane.** Paczka: DLL, Resources (avatars, Images bez mail), UserLibs (ImageSharp 3.1.12 + LICENSE); CarPhotos BASE v2 osobno.
+- 2026-12-01: G90 (probe_tireinterior): opony `tire_standard*` i felgi `rim_*` poza PartCatalog = 100% u Honest i Wrecker; wnętrze losowane przez grę (ok. 86–88%), OXL go nie ustawiał. Poprawka w GameBridge (`TryWheelWear`, `SetInteriorCondition`), test G91.
+- 2026-12-01: Honest = "strzał" (użytkownik): apparent średnio 55–62%, ceny L1 0.68–0.82x, zużycie przy dostawie wokół actual (było actual × 0.35–0.75); martwy próg L3 32% usunięty. `archetypes.md` HONEST, G92.
+- 2026-12-01: scroll po powrocie z ogłoszenia: BlastCoreOS dodał historię przewinięcia i `ctx.GoBack`; OXL "< Back" przez `GoBackOr` (G93). Na prośbę użytkownika 2 Katagiri i 2 Mayen M5 Honest L1 na parkingu (`Scripts/try_spawnhonest.cs`): części średnio 43–45% przy actual 47–49%, opony 17–36%, wnętrze jak auto; jeden Katagiri wylosował 30% (dolny ogon rozkładu).
+- 2026-12-01: Honest podbity o ok. 10 pkt (użytkownik po podglądzie): apparent L1/L2/L3 średnio ~65/66/67%, zasady niespodzianek bez zmian.

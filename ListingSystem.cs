@@ -324,12 +324,6 @@ namespace CMS2026_OXL
             int mileage = Mathf.RoundToInt(Mathf.Lerp(180000, 4000, actual) * (1f + (float)(rng.NextDouble() * 0.30 - 0.15)));
             mileage = Mathf.Max(500, mileage);
 
-            // ── L3 Veteran nigdy nie sprzedaje złomu ──────────────────────────
-            if (archetype == SellerArchetype.Honest && level == 3)
-                actual = Mathf.Max(actual, 0.32f);
-
-			
-
 			var listing = new CarListing
             {
                 Registration = GenReg(rng),
@@ -423,11 +417,14 @@ namespace CMS2026_OXL
         {
             return arch switch
             {
+                // Honest to "strzał" dla gracza (użytkownik 2026-12-01): auta zadbane, wyraźnie lepsze niż reszta rynku (~30%).
+                // Po pierwszym podglądzie (auta ~45–50%) podbite o ok. 10 pkt: wszystkie poziomy średnio ~65%, auto 45–50% to dolna część rozkładu.
+                // Poziom różni się wiedzą, ceną (RollPrice) i niespodziankami przy dostawie (GameBridge.ApplyHonestWear), nie jakością auta.
                 SellerArchetype.Honest => level switch
                 {
-                    1 => Mathf.Clamp((float)BetaSample(rng, 1.5, 3.5), 0.08f, 0.80f),  // nowicjusz — często gorszy stan
-                    2 => Mathf.Clamp((float)BetaSample(rng, 2.0, 3.0), 0.20f, 0.90f),  // doświadczony — średni/dobry
-                    _ => Mathf.Clamp((float)BetaSample(rng, 2.5, 2.0), 0.40f, 0.95f),  // weteran — dobry stan, zasłużony
+                    1 => Mathf.Clamp((float)BetaSample(rng, 4.0, 2.2), 0.40f, 0.90f),  // nowicjusz: dobre auto, nie zna jego wartości
+                    2 => Mathf.Clamp((float)BetaSample(rng, 4.2, 2.2), 0.42f, 0.90f),  // doświadczony
+                    _ => Mathf.Clamp((float)BetaSample(rng, 4.5, 2.2), 0.45f, 0.92f),  // weteran: zadbane, zna każdą część
                 },
                 SellerArchetype.Wrecker => level switch
                 {
@@ -534,9 +531,10 @@ namespace CMS2026_OXL
 
             float mult = (arch, level) switch
             {
-                (SellerArchetype.Honest, 1) => (float)(0.78 + rng.NextDouble() * 0.12),
-                (SellerArchetype.Honest, 2) => (float)(0.93 + rng.NextDouble() * 0.13),
-                (SellerArchetype.Honest, 3) => (float)(1.05 + rng.NextDouble() * 0.11),
+                // Honest L1 = najlepsza okazja na rynku (nie zna wartości auta), L3 = uczciwa cena za pewność.
+                (SellerArchetype.Honest, 1) => (float)(0.68 + rng.NextDouble() * 0.14),
+                (SellerArchetype.Honest, 2) => (float)(0.88 + rng.NextDouble() * 0.12),
+                (SellerArchetype.Honest, 3) => (float)(1.00 + rng.NextDouble() * 0.12),
                 (SellerArchetype.Wrecker, 1) => (float)(0.72 + rng.NextDouble() * 0.28),
                 (SellerArchetype.Wrecker, 2) => (float)(0.58 + rng.NextDouble() * 0.28),
                 (SellerArchetype.Wrecker, 3) => (float)(0.45 + rng.NextDouble() * 0.75),

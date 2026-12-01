@@ -49,13 +49,16 @@ public enum SellerArchetype { Honest, Wrecker, Dealer, Scammer }
 ### Filozofia
 Nie kłamie. L1 nie wie wszystkiego, L3 wie wszystko.
 Cena = stan faktyczny. Usterki ujawniane w opisie.
+**Od 2026-12-01 (decyzja użytkownika): Honest to "strzał" dla gracza.** Auta zadbane, średnio ok. 65% (od podbicia 2026-12-01), gdy reszta rynku to ok. 30%. Honest L1 to najlepsza okazja na rynku: dobre auto tanio, bo sprzedawca nie zna jego wartości. Gracz ma chcieć trafić Honest L1 i bać się scammera L3.
 
 ### Apparent (RollApparent)
-| Level | Rozkład | Zakres |
-|---|---|---|
-| L1 Novice | Beta(1.5, 3.5) | 0.08–0.80 |
-| L2 Experienced | Beta(2.0, 3.0) | 0.20–0.90 |
-| L3 Veteran | Beta(2.5, 2.0) | 0.40–0.95 |
+| Level | Rozkład | Zakres | Średnio |
+|---|---|---|---|
+| L1 Novice | Beta(4.0, 2.2) | 0.40–0.90 | ~65% |
+| L2 Experienced | Beta(4.2, 2.2) | 0.42–0.90 | ~66% |
+| L3 Veteran | Beta(4.5, 2.2) | 0.45–0.92 | ~67% |
+
+Podbite 2026-12-01 po podglądzie 4 aut (~45–50%): użytkownik chce średnio o ok. 10 pkt lepiej, wszystkie poziomy podobnej jakości. Poziomy różnią się ceną, wiedzą (honesty) i niespodziankami przy dostawie (L1 lepsze części, L2/L3 jeden słabszy układ), te zasady bez zmian.
 
 ### Honesty (RollHonesty)
 | Level | Zakres | Sens |
@@ -68,10 +71,9 @@ Cena = stan faktyczny. Usterki ujawniane w opisie.
 actual × (0.92–1.04) — karoseria odzwierciedla stan faktyczny
 
 ### Cena
-base = CalcFairValue(actual)
-mult = L1: 0.75–0.90×  L2: 0.90–1.05×  L3: 1.00–1.15×
-ceiling = honestL3.Price × 0.75 (hard cap)
-rabat za FaultFlags: -6–11% per usterka
+base = widełki z wartości auta w grze wg actual (`ListingSystem.RollPrice`)
+mult = L1: 0.68–0.82×  L2: 0.88–1.00×  L3: 1.00–1.12× (od 2026-12-01)
+rabat za FaultFlags: L1 11%, L2 8%, L3 6% za usterkę (razem 7–48%)
 
 ### Rating / TTL
 | Level | Rating | TTL |
@@ -80,9 +82,13 @@ rabat za FaultFlags: -6–11% per usterka
 | L2 | 4★ lub 5★ | 250–600s |
 | L3 | 5★ (80%) | 300–700s |
 
-### ApplyWear
-Normalny ApplyWear() — kondycja parts zależna od actual + FaultFlags.
-StartFloor = 0.20 (Dealer i Honest — auto musi odpalaé).
+### ApplyWear — ApplyHonestWear()
+Osobna ścieżka (nie normalny ApplyWear).
+- Karoseria i rama: actual × 0.85–1.0.
+- Części mechaniczne wokół actual (od 2026-12-01; wcześniej actual × 0.35–0.75, czyli ogłoszenie 50% dawało auto ok. 25%): L1 × 0.75–1.10, L2 × 0.85–1.05, L3 × 0.92–1.04.
+- Świece i filtry 10–40%. Opony i felgi `TryWheelWear`, wnętrze actual × 0.85–1.05.
+- L1: 3–5 części na 70–85% (niespodzianka). L2/L3: jeden układ (amortyzatory, sprzęgło, rozrząd, hamulce, alternator, pompa wody) gorszy o 20–35% (L3 do 3 części).
+- Części do odpalenia minimum 22% (auto odpala); usterki z FaultFlags zostają.
 
 ---
 
