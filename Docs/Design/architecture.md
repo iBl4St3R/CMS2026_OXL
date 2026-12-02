@@ -11,7 +11,6 @@
 | `OXLSite.cs`, `OXLUi.cs` | 25, 7 | **Nowa strona** `oxl.com` (`site.md`): routing po ścieżce (home, cars, parts, tools, search, item/{id}, settings), stan w adresie, karty ze zdjęciami z gry i znaczkiem STOCK PHOTO, kupno przedmiotów, ustawienia. `OXLUi`: klocki UI (pudełko, tekst, przycisk, sprite contain, pole tekstowe). |
 | `OXLWebPage.cs` | 1 | Rejestracja strony `OXLSite` w przeglądarce BlastCoreOS i wspólny `OXLCarMarket`. Stary panel (`oxl.com/listings`, `oxl.com/listing/{id}`, `OXLPanel`, `OXLFilterPanel`, `FilterOptionsBuilder`, grafiki `resources/`) usunięty 2026-11-28. |
 | `ListingSystem.cs` | 86 | Generator i cykl życia ogłoszeń (czas gry, TTL, archetypy, ceny). |
-| `SellerNoteBuilder.cs` | **261** | Generator opisów sprzedawców (osobowość, poziom, główna usterka, kolorowane słowa). Tekst dla gracza. Tylko grep. |
 | `SellerProfile.cs` | 17 | Awatary (115, LRU 8, historia 30) i nicki. |
 | `GameBridge.cs` | 60 | **Most do gry:** spawn kupionego auta na parkingu i nałożenie zużycia wg archetypu (`PartCatalog.Classify`). Płatność przez `BlastCoreBankAPI` (`GetBankAvailable`, `ChargeForCar`). Przepisany na API 2027 (2026-11-25). `IsVersionSpawnable`: filtr wersji aut z `BlastCoreGameDataAPI` (G12). |
 | `GameCarAccess.cs` | 5 | Stan auta 2027, którego interop nie daje wprost: części karoserii (`CarBodyPart` z filtrem po właścicielu) i przebieg w `CarInfoData` (natywny getter). Używany też przez `Scripts/probe_carstate.cs`. |
@@ -32,10 +31,12 @@
 | `GameTimeProvider.cs` | 6 | Czas gry (`TimeManager` przez refleksję, interpolacja sekund). |
 | `CarListing.cs`, `NullableShim.cs` | | Model ogłoszenia, szim `NullableAttribute`. |
 | `CarDebugReport.cs` | | Debug "Show car details": przybliżony stan układów i wycena gry pod opisem auta (lustro wzorów z `GameBridge`). |
+| `SellerNotes.cs` | | Opisy sprzedawców aut (przebudowa 2026-12-01, `Docs/Design/sellerNotes.md`): sekcje, znaki archetypów, słownik objawów, przebieg w jednostce gracza (`Render`). |
+| `SellerChat.cs` | | Rozmowa ze sprzedawcą przez Reply poczty BlastCoreOS: targowanie i "Are you legit?" (`Docs/Design/sellerChat.md`). |
 
 ## Przepływ
 
-Generator (`ListingSystem`) tworzy ogłoszenia w czasie gry → strona (`OXLSite`, rynek aut `OXLCarMarket`) je pokazuje (z `CarPhotoPack`, `SellerNoteBuilder`, `SellerProfile`) → kupno: kontrola miejsca na parkingu i salda konta w banku Redline → `GameBridge` spawnuje auto i nakłada zużycie → dopiero po udanym spawnie pobranie z konta (`BlastCoreBankAPI.TryCharge`); przy błędzie dostawy ogłoszenie wraca (z zapisem), pieniądze nie są pobierane.
+Generator (`ListingSystem`) tworzy ogłoszenia w czasie gry → strona (`OXLSite`, rynek aut `OXLCarMarket`) je pokazuje (z `CarPhotoPack`, `SellerNotes`, `SellerProfile`) → kupno: kontrola miejsca na parkingu i salda konta w banku Redline → `GameBridge` spawnuje auto i nakłada zużycie → dopiero po udanym spawnie pobranie z konta (`BlastCoreBankAPI.TryCharge`); przy błędzie dostawy ogłoszenie wraca (z zapisem), pieniądze nie są pobierane.
 
 ## Zasady (z opisu Nexusa 0.5/0.6)
 

@@ -22,7 +22,7 @@ Każda niezgodność musi być **sprawdzalna przez gracza** (zdjęcie, dane wers
 2. **Silnik:** opis podaje silnik, którego ta wersja mieć nie może (np. "V6", a auto ma R4). Nazwa z danych gry: fabryczny silnik innej wersji, mocniejszy od prawdziwego (sprzedawca się chwali), nigdy lista w kodzie. Układu cylindrów dane nie podają wprost, więc "inny" znaczy "inna nazwa silnika".
 3. **Wersja:** wymyślona nazwa zamiast prawdziwej, nie zmieniona literka. 16 nazw w `ScammerLies.FakeVersions` (np. DEMON, Super XL, GT Ultimate, RS Turbo Plus, Black Edition X, Hyper Sport, Track Monster, Twin Turbo Beast). Lista w kodzie, bo to tekst sprzedawcy, nie dane gry.
 4. **Moc:** 5x większa niż w danych wersji (np. 105 HP w grze, w ogłoszeniu 525 HP).
-5. Niezgodności pokazane w parametrach na stronie auta (pigułki Version, Power, Engine, Color), na liście (moc) i w opisie: zdanie "Full specification: …" (L3) / "Specs: …" (L2) miesza prawdziwe i fałszywe dane; kolor w tekście opisu też fałszywy. Prawdziwe dane zostają w zapisie ogłoszenia (dostawa, zdjęcia, lakier). Log `[OXL:SCAM]`.
+5. Niezgodności pokazane w parametrach na stronie auta (pigułki Version, Power, Engine, Color), na liście (moc) i w opisie: zdanie z parametrami miesza prawdziwe i fałszywe dane (od 2026-12-01 piszą je też inni sprzedawcy z prawdziwymi danymi, a scammer nie zawsze, `sellerNotes.md`); kolor w tekście opisu też fałszywy. Prawdziwe dane zostają w zapisie ogłoszenia (dostawa, zdjęcia, lakier). Log `[OXL:SCAM]`.
 
 ## 4. Wdrożenie (2026-11-26)
 

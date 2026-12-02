@@ -763,7 +763,10 @@ namespace CMS2026_OXL
 					if (ip[i] == null) continue;
 					string id = ip[i].id ?? "";
 					var cat = PartCatalog.Classify(id);
-					float wear = TryWheelWear(id, actual, out float wheelWear) ? wheelWear : HonestWearForCategory(cat, level, actual, faults, i, ip.Count, indices);
+					// Usterki z opisu są naprawdę w aucie (2026-12-01, sellerNotes.md): część z uszkodzonego układu dostaje zużycie usterki z WearForPart.
+					float wear = TryWheelWear(id, actual, out float wheelWear) ? wheelWear
+						: FaultHits(cat, faults) ? WearForPart(id, actual, 0.40f, 0f, faults, isBodyPart: false)
+						: HonestWearForCategory(cat, level, actual, faults, i, ip.Count, indices);
 					try { ip[i].SetCondition(wear, false); } catch { }
 				}
 
@@ -1267,6 +1270,15 @@ namespace CMS2026_OXL
 			}
 			catch (Exception ex) { OXLPlugin.Log.Msg($"[OXL:WEAR] SetInteriorCondition failed: {ex.Message}"); }
 		}
+
+		/// <summary>Czy część należy do układu z usterką (te same kategorie, które WearForPart psuje przy danej FaultFlags).</summary>
+		private static bool FaultHits(WearCat cat, FaultFlags f) =>
+			(f.HasFlag(FaultFlags.TimingBelt) && (cat == WearCat.TimingChain || cat == WearCat.TimingTensioner || cat == WearCat.TimingRoller))
+			|| (f.HasFlag(FaultFlags.HeadGasket) && cat == WearCat.CylinderHead)
+			|| (f.HasFlag(FaultFlags.SuspensionWorn) && (cat == WearCat.Shock || cat == WearCat.Spring || cat == WearCat.Bushing || cat == WearCat.Wishbone || cat == WearCat.Stabilizer || cat == WearCat.Steering || cat == WearCat.Bearing))
+			|| (f.HasFlag(FaultFlags.BrakesGone) && (cat == WearCat.BrakeFriction || cat == WearCat.BrakeDisc || cat == WearCat.BrakeCaliper || cat == WearCat.BrakeBooster || cat == WearCat.AbsSystem))
+			|| (f.HasFlag(FaultFlags.ExhaustRusted) && (cat == WearCat.ExhaustPipe || cat == WearCat.ExhaustManifold || cat == WearCat.Muffler))
+			|| (f.HasFlag(FaultFlags.ElectricalFault) && (cat == WearCat.Alternator || cat == WearCat.Relay || cat == WearCat.Fuse));
 
 		// ── Ukryte wady (użytkownik 2026-12-01) ─────────────────────────────────────────
 		// Odwrotność "dobrych niespodzianek": 1–4 losowe części mechaniczne w dobrym stanie przyjeżdżają zbite do 21–25%.

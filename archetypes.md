@@ -88,7 +88,8 @@ Osobna ścieżka (nie normalny ApplyWear).
 - Części mechaniczne wokół actual (od 2026-12-01; wcześniej actual × 0.35–0.75, czyli ogłoszenie 50% dawało auto ok. 25%): L1 × 0.75–1.10, L2 × 0.85–1.05, L3 × 0.92–1.04.
 - Świece i filtry 10–40%. Opony i felgi `TryWheelWear`, wnętrze actual × 0.85–1.05.
 - L1: 3–5 części na 70–85% (niespodzianka). L2/L3: jeden układ (amortyzatory, sprzęgło, rozrząd, hamulce, alternator, pompa wody) gorszy o 20–35% (L3 do 3 części).
-- Części do odpalenia minimum 22% (auto odpala); usterki z FaultFlags zostają.
+- Części do odpalenia minimum 22% (auto odpala).
+- Usterki z opisu są w aucie (od 2026-12-01, `GameBridge.FaultHits`): części układu z usterką dostają zużycie usterki z `WearForPart` (wcześniej usterka Honest obniżała tylko cenę).
 
 ---
 

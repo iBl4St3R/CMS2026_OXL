@@ -323,7 +323,7 @@ namespace CMS2026_OXL
                 list.Add(new Row
                 {
                     Category = MarketCategory.Cars,
-                    Title = ItemStoryBuilder.CarTitle(l.Make, l.Model, l.Year, l.Archetype, OXLUi.StableHash(l.InternalId)),
+                    Title = ItemStoryBuilder.CarTitle(l, OXLUi.StableHash(l.InternalId)),
                     Location = l.Location, When = Ends(h), Params = ps,
                     Price = l.Price, Hours = h, Order = i, Sprite = sp, Photo = CarPhotoPack.Photos(l).FirstOrDefault(), Url = $"{Host}/car/{l.InternalId}", Group = l.Make,
                     Featured = l.Archetype == SellerArchetype.Dealer && l.ArchetypeLevel >= 2,
@@ -343,7 +343,7 @@ namespace CMS2026_OXL
                 return new Row
                 {
                     Category = l.Category, Title = string.IsNullOrEmpty(l.Title) ? l.Name : l.Title, Location = l.Location, When = Posted(l.PostedAt),
-                    Params = (l.HasCondition ? $"{l.Name}  |  Condition: {ItemStoryBuilder.ConditionWord(l.ApparentCondition)}" : l.Name) + (MarketCatalog.WheelText(e, l.Id) is string ws && ws.Length > 0 ? $"  |  {ws}" : ""),
+                    Params = (l.HasCondition ? $"{ItemListingSystem.ShownName(l)}  |  Condition: {ItemStoryBuilder.ConditionWord(l.ApparentCondition)}" : ItemListingSystem.ShownName(l)) + (MarketCatalog.WheelText(e, l.Id) is string ws && ws.Length > 0 ? $"  |  {ws}" : ""),
                     Price = l.Price, Hours = (l.ExpiresAt - now) / 3600.0, Order = l.PostedAt, Sprite = e != null ? MarketCatalog.GetThumbnail(e) : null,
                     Url = $"{Host}/item/{l.Id}", Group = group, Featured = l.Archetype == SellerArchetype.Dealer && OXLUi.StableHash(l.Id) % 2 == 0,
                     Stated = l.HasCondition ? l.ApparentCondition : -1f,
@@ -747,10 +747,12 @@ namespace CMS2026_OXL
             float ly = y + ih + 40f + Gap;
 
             var chips = new List<string> { "Private", $"Category: {group}", $"Item: {l.Name}" };
+            // Aukcja hurtowa: liczba sztuk i cena za sztukę (do porównania z "New in shop", które jest za jedną sztukę).
+            if (l.Quantity > 1) { chips.Add($"Quantity: {l.Quantity} pieces"); chips.Add($"Price per piece: ${l.Price / l.Quantity:N0}"); }
             string size = MarketCatalog.WheelText(entry, l.Id);   // opona albo felga: ten sam rozmiar przyjdzie w paczce
             if (size.Length > 0) chips.Add($"Size: {size}");
             if (l.HasCondition) chips.Add($"Condition: {ItemStoryBuilder.ConditionWord(l.ApparentCondition)} ({(int)Math.Round(l.ApparentCondition * 100f)}%)");
-            chips.Add($"New in shop: ${l.NewPrice:N0}");
+            chips.Add(l.Quantity > 1 ? $"New in shop: ${l.NewPrice:N0} each" : $"New in shop: ${l.NewPrice:N0}");
             int lines = OXLUi.Lines(l.Story, lw - 56f, 16);
             float chipRows = 1f;
             { float tx = 0f; foreach (var ch in chips) { float w = 30f + ch.Length * 8f; if (tx + w > lw - 56f) { chipRows++; tx = 0f; } tx += w + 10f; } }
@@ -789,7 +791,7 @@ namespace CMS2026_OXL
             by += 60f;
             var msgPtr = OXLUi.Button(panel, ctx, buyBox, "Message seller", 24f, by, rw - 48f, 50f, White, RowHover, Dark, 17, () =>
             {
-                bool sent = OXLMail.SendSellerReply(l.SellerNick, title, ItemStoryBuilder.SellerReply(l.Archetype, l.IsGem, l.HasCondition, l.ApparentCondition, l.Level), l.Id);
+                bool sent = OXLMail.SendSellerReply(l.SellerNick, title, ItemStoryBuilder.SellerReply(l.Archetype, l.IsGem, l.HasCondition, l.ApparentCondition, l.Level), l.Id, SellerChat.Options(false, l.Id, !l.Haggled, true));
                 _flash[panel] = sent ? ($"{l.SellerNick} replied. Check your mail.", true) : ("Mail is not available right now.", false);
                 ctx.Refresh?.Invoke();
             }, 4f);
@@ -844,7 +846,7 @@ namespace CMS2026_OXL
         }
 
         // ── Ogłoszenie auta (oxl.com/car/{InternalId}), site.md 12 ─────────────────────
-        // Parametry z danych gry (wersja, silnik, moc, moment, napęd, skrzynia, waga), opis sprzedawcy z SellerNoteBuilder,
+        // Parametry z danych gry (wersja, silnik, moc, moment, napęd, skrzynia, waga), opis sprzedawcy z SellerNotes,
         // kupno przez OXLCarMarket.TryBuyCar (pieniądze po udanym spawnie), "Message seller" jak przy przedmiotach.
         private static float CarPage(UIPanel panel, BlastCoreWebPageContext ctx, object root, float cx, float cw, float y, string id)
         {
@@ -860,7 +862,7 @@ namespace CMS2026_OXL
                 return y + 160f;
             }
             MarketCatalog.TryGet(GameBridge.ToGameId(l.InternalId) + "#" + l.CarConfig, out var e);
-            string title = ItemStoryBuilder.CarTitle(l.Make, l.Model, l.Year, l.Archetype, OXLUi.StableHash(l.InternalId));
+            string title = ItemStoryBuilder.CarTitle(l, OXLUi.StableHash(l.InternalId));
             int seed = OXLUi.StableHash(l.InternalId + l.SellerNick);
             float hoursLeft = (l.ExpiresAt - backend.GetGameTime()) / 3600f;
 
@@ -945,7 +947,8 @@ namespace CMS2026_OXL
             chips.Add("Condition (as stated): " + ItemStoryBuilder.ConditionWord(l.ApparentCondition));
             if (!string.IsNullOrEmpty(l.Registration)) chips.Add("Plate: " + l.Registration);
 
-            string note = System.Text.RegularExpressions.Regex.Replace(l.SellerNote ?? "", "<[^>]+>", "");
+            string shownNote = SellerNotes.Render(l.SellerNote, l);
+            string note = System.Text.RegularExpressions.Regex.Replace(shownNote, "<[^>]+>", "");
             int lines = OXLUi.Lines(note, lw - 56f, 16);
             float chipRows = 1f;
             { float tx = 0f; foreach (var ch in chips) { float w = 30f + ch.Length * 8f; if (tx + w > lw - 56f) { chipRows++; tx = 0f; } tx += w + 10f; } }
@@ -965,7 +968,7 @@ namespace CMS2026_OXL
             }
             chy += 48f + 30f;
             OXLUi.Text(panel, desc, "Description", 28f, chy, lw - 56f, 36f, Dark, 24, true);
-            OXLUi.Text(panel, desc, OXLUi.ReadableOnWhite(l.SellerNote, Dark), 28f, chy + 44f, lw - 56f, lines * 24f + 8f, Dark, 16, false, TextAnchor.UpperLeft, true);
+            OXLUi.Text(panel, desc, OXLUi.ReadableOnWhite(shownNote, Dark), 28f, chy + 44f, lw - 56f, lines * 24f + 8f, Dark, 16, false, TextAnchor.UpperLeft, true);
             if (dbg != null) DrawDebugReport(panel, desc, dbg, l, 28f, chy + 44f + lines * 24f + 28f, lw - 56f);
             ly += dh;
 
@@ -997,7 +1000,7 @@ namespace CMS2026_OXL
             by += 60f;
             var msgPtr = OXLUi.Button(panel, ctx, buyBox, "Message seller", 24f, by, rw - 48f, 50f, White, RowHover, Dark, 17, () =>
             {
-                bool sent = OXLMail.SendSellerReply(l.SellerNick, title, ItemStoryBuilder.SellerReply(l.Archetype, false, true, l.ApparentCondition), l.InternalId);
+                bool sent = OXLMail.SendSellerReply(l.SellerNick, title, ItemStoryBuilder.SellerReply(l.Archetype, false, true, l.ApparentCondition, l.ArchetypeLevel), l.InternalId, SellerChat.Options(true, l.InternalId, !l.Haggled, true));
                 _flash[panel] = sent ? (l.SellerNick + " replied. Check your mail.", true) : ("Mail is not available right now.", false);
                 ctx.Refresh?.Invoke();
             }, 4f);

@@ -138,6 +138,13 @@ namespace CMS2026_OXL
                 ExpiresAt = now + (MinLifeHours + _rng.NextDouble() * (MaxLifeHours - MinLifeHours)) * 3600.0,
                 IsGem = _rng.NextDouble() < GemChance,
             };
+            if (entry.Kind == OXLItemKind.Part && BulkGroups.Contains(entry.Group ?? "") && _rng.NextDouble() < BulkChance)
+            {
+                MakeLot(l, entry);
+                _listings.Add(l);
+                OXLLog.Msg($"[OXL:ITEMS] new LOT {l.Quantity}x '{l.EntryId}' ({entry.Group}) {l.Archetype} price={l.Price} ({l.Price / Math.Max(1, l.Quantity)} each, new {l.NewPrice}) cond={l.ActualCondition:F2}");
+                return l;
+            }
             l.Archetype = PickArchetype(l.Kind);
             if (l.Archetype == SellerArchetype.Scammer)
             {
@@ -162,6 +169,54 @@ namespace CMS2026_OXL
             _listings.Add(l);
             OXLLog.Msg($"[OXL:ITEMS] new {l.Kind} '{l.EntryId}' {l.Archetype} L{l.Level}{(l.IsGem ? " GEM" : "")} price={l.Price} new={l.NewPrice} apparent={l.ApparentCondition:F2} actual={l.ActualCondition:F2}");
             return l;
+        }
+
+        /// <summary>Nazwa z liczbą sztuk dla aukcji hurtowej ("20x Brake pads"), zwykła nazwa dla jednej sztuki. Paczka, mail, kalendarz, strona.</summary>
+        public static string ShownName(ItemListing l) => l.Quantity > 1 ? $"{l.Quantity}x {l.Name}" : l.Name;
+
+        // ── Aukcje hurtowe (użytkownik 2026-12-01, Docs/Design/bulkLots.md) ────────────────────
+        // Rzadkie ogłoszenie kilku takich samych części w jednej paczce: 4 opony, 20 kompletów klocków, 40 tulei. Perełka, której gracz szuka:
+        // trochę taniej za sztukę i w dobrym stanie ("stały 4 lata w kartonie, trochę zakurzone"). W przedmiotach opisy nie kłamią
+        // (stan z ogłoszenia = stan w paczce), liczą się gwiazdki; scammer hurtowo nie sprzedaje (jego paczka to zawsze jeden śmieć).
+        private const double BulkChance = 0.07;
+        private static readonly HashSet<string> BulkGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Brakes", "Suspension", "Tires", "Rims", "Engine parts", "Exhaust", "Electronics" };
+
+        private static void MakeLot(ItemListing l, MarketEntry e)
+        {
+            float R(float a, float b) => a + (float)_rng.NextDouble() * (b - a);
+            // Ilość: komplet kół po 4 (czasem para), tanie drobiazgi w dziesiątkach, droższe części po kilka.
+            l.Quantity = (e.IsTire || e.IsRim) ? (_rng.NextDouble() < 0.75 ? 4 : 2)
+                : e.Price < 40 ? 10 + _rng.Next(31)
+                : e.Price < 150 ? 4 + _rng.Next(17)
+                : e.Price < 600 ? 2 + _rng.Next(5)
+                : 2 + _rng.Next(2);
+            l.Quantity = l.Quantity >= 10 ? l.Quantity / 5 * 5 : l.Quantity;
+            l.IsGem = false;
+            l.Level = 1;
+            // Kto sprzedaje karton części: najczęściej ktoś, kto znalazł zapas (Honest), czasem wyprzedaż garażu (Wrecker) albo hurtownik (Dealer).
+            int r = _rng.Next(100);
+            l.Archetype = r < 60 ? SellerArchetype.Honest : r < 85 ? SellerArchetype.Wrecker : SellerArchetype.Dealer;
+            switch (l.Archetype)
+            {
+                case SellerArchetype.Wrecker: l.ActualCondition = R(0.60f, 0.82f); break;
+                case SellerArchetype.Dealer: l.ActualCondition = R(0.95f, 1.00f); break;
+                default: l.ActualCondition = R(0.85f, 0.97f); break;
+            }
+            l.ApparentCondition = Clamp(l.ActualCondition + R(-0.02f, 0.02f));
+            // Cena za sztukę poniżej zwykłej używanej (Honest 0.30 + 0.50 x stan), Dealer drożej, ale dalej taniej niż nowe w sklepie.
+            float each = l.NewPrice * l.Archetype switch { SellerArchetype.Wrecker => R(0.30f, 0.42f), SellerArchetype.Dealer => R(0.62f, 0.75f), _ => R(0.45f, 0.62f) };
+            int total = (int)Math.Min(each * l.Quantity * OXLSettings.PriceMultiplier, l.NewPrice * l.Quantity * 0.85f);
+            l.Price = Math.Max(1, total < 100 ? total : total / 5 * 5);
+            l.SellerRating = l.Archetype switch { SellerArchetype.Honest => _rng.Next(4, 6), SellerArchetype.Dealer => _rng.Next(4, 6), _ => _rng.Next(3, 5) };
+            try
+            {
+                var seller = _sellers?.Generate(new CarListing { Archetype = l.Archetype }, _rng);
+                if (seller.HasValue) { l.SellerNick = seller.Value.nick; l.AvatarPath = seller.Value.path; }
+            }
+            catch (Exception ex) { OXLLog.Msg($"[OXL:ITEMS] seller profile failed: {ex.Message}"); }
+            if (string.IsNullOrEmpty(l.SellerNick)) l.SellerNick = "user" + _rng.Next(1000, 9999);
+            l.Story = ItemStoryBuilder.LotStory(l, _rng);
+            l.Title = ItemStoryBuilder.LotTitle(l, _rng);
         }
 
         // Scammerzy są we wszystkich kategoriach (scammer.md 5): w narzędziach i dekoracjach nie kłamią o stanie, tylko przysyłają co innego.
@@ -258,7 +313,7 @@ namespace CMS2026_OXL
             string eta;
             if (OXLSettings.InstantDelivery)
             {
-                var r = OXLDelivery.Send(sendKind, sendId, sendCond, true, 0, l.Id);
+                var r = OXLDelivery.Send(sendKind, sendId, sendCond, true, 0, l.Id, sendId == l.EntryId ? l.Quantity : 1);
                 if (!r.Ok) { message = "The courier could not take the parcel. Nothing was charged, try again later."; OXLPlugin.Log.Warning($"[OXL:ITEMS] Buy {l.Id} '{l.EntryId}' delivery failed: {r.Error}"); return false; }
                 if (scamGot.Length > 0) OXLScamParcels.Add(r.DeliveryId, l.Name, scamGot, l.SellerNick);
                 eta = OXLDelivery.EtaText(r);
@@ -273,17 +328,17 @@ namespace CMS2026_OXL
             }
 
             // Paczka przyjęta: teraz pobranie. Odmowa banku tutaj (saldo zmieniło się w ułamku sekundy) zostaje w logu, paczka już jedzie.
-            string title = $"OXL: {l.Name}";
+            string title = $"OXL: {ShownName(l)}";
             bool paid = false;
             try { paid = BlastCoreOS.BlastCoreBankAPI.TryCharge(GameBridge.BankModId, l.Price, title, out var reason); if (!paid) OXLPlugin.Log.Warning($"[OXL:ITEMS] Bank refused {l.Price} for {l.Id} after the parcel was sent: {reason}"); }
             catch (Exception ex) { OXLPlugin.Log.Warning($"[OXL:ITEMS] Bank charge for {l.Id} failed after the parcel was sent: {ex.Message}"); }
 
             _listings.Remove(l);
             Save();
-            string img = MarketCatalog.TryGet(l.EntryId, out var entry) ? OXLUi.ExportSprite(MarketCatalog.GetThumbnail(entry), "item_" + l.Id) : null;
-            OXLMail.SendPurchase(l.Name, l.SellerNick, l.Price, eta, l.Id, img);
+            string img = MarketCatalog.TryGet(l.EntryId, out var entry) ? OXLUi.ExportSprite(MarketCatalog.GetThumbnail(entry), "item_" + l.EntryId) : null;
+            OXLMail.SendPurchase(ShownName(l), l.SellerNick, l.Price, eta, l.Id, img);
             OXLPlugin.Log.Msg($"[OXL:ITEMS] Bought {l.Kind} '{l.EntryId}' for {l.Price} from {l.SellerNick} ({l.Archetype}{(l.IsGem ? " GEM" : "")}), actual={l.ActualCondition:F2}, paid={paid}, {eta}");
-            message = $"Bought {l.Name} for ${l.Price:N0}. {eta}. Confirmation sent to your mail.";
+            message = $"Bought {ShownName(l)} for ${l.Price:N0}. {eta}. Confirmation sent to your mail.";
             return true;
         }
 
@@ -296,6 +351,7 @@ namespace CMS2026_OXL
             public double DueAt;        // sekundy gry: dzień i godzina dostawy
             public double NextTry;      // po nieudanym nadaniu: następna próba (co godzinę gry)
             public string ScamGot = "", Seller = "";   // podmiana od scammera: co jest w paczce naprawdę (pusta = uczciwa paczka) i kto sprzedał
+            public int Count = 1;       // sztuk w paczce (aukcja hurtowa), items.dat linia "P" pole 10
         }
 
         private static readonly List<Parcel> _parcels = new List<Parcel>();
@@ -325,7 +381,7 @@ namespace CMS2026_OXL
         {
             double now = GameTimeProvider.TotalGameSeconds;
             PlanDelivery(l, out int days, out byte hour);
-            var p = new Parcel { Id = l.Id, Kind = kind, EntryId = entryId, Name = l.Name, Condition = condition, DueAt = (Math.Floor(now / 86400.0) + days) * 86400.0 + hour * 3600.0 };
+            var p = new Parcel { Id = l.Id, Kind = kind, EntryId = entryId, Name = ShownName(l), Count = entryId == l.EntryId ? l.Quantity : 1, Condition = condition, DueAt = (Math.Floor(now / 86400.0) + days) * 86400.0 + hour * 3600.0 };
             _parcels.Add(p);
             OXLLog.Msg($"[OXL:COURIER] '{p.EntryId}' scheduled for day +{days} at {hour}:00");
             return p;
@@ -350,7 +406,7 @@ namespace CMS2026_OXL
                 double dayStart = Math.Floor(p.DueAt / 86400.0) * 86400.0;
                 if (now < dayStart || now < p.NextTry) continue;
                 byte hour = now < p.DueAt ? (byte)((p.DueAt % 86400.0) / 3600.0) : (byte)0;
-                var r = OXLDelivery.Send(p.Kind, p.EntryId, p.Condition, false, hour, p.Id);
+                var r = OXLDelivery.Send(p.Kind, p.EntryId, p.Condition, false, hour, p.Id, p.Count);
                 if (r.Ok) { _parcels.Remove(p); changed = true; if (p.ScamGot.Length > 0) OXLScamParcels.Add(r.DeliveryId, p.Name, p.ScamGot, p.Seller); OXLLog.Msg($"[OXL:COURIER] '{p.EntryId}' handed to the game courier for {r.Hour}:00"); }
                 else { p.NextTry = now + 3600.0; changed = true; OXLPlugin.Log.Warning($"[OXL:COURIER] '{p.EntryId}' dispatch failed, retry in 1 game hour: {r.Error}"); }
             }
@@ -398,9 +454,9 @@ namespace CMS2026_OXL
             {
                 var sb = new StringBuilder("# OXL item listings v1\n");
                 foreach (var l in _listings)
-                    sb.Append(string.Join("\t", new[] { l.Id, l.EntryId, ((int)l.Category).ToString(CultureInfo.InvariantCulture), ((int)l.Kind).ToString(CultureInfo.InvariantCulture), Esc(l.Name), l.NewPrice.ToString(CultureInfo.InvariantCulture), l.Price.ToString(CultureInfo.InvariantCulture), l.ApparentCondition.ToString("R", CultureInfo.InvariantCulture), l.ActualCondition.ToString("R", CultureInfo.InvariantCulture), ((int)l.Archetype).ToString(CultureInfo.InvariantCulture), l.IsGem ? "1" : "0", Esc(l.SellerNick), Esc(l.AvatarPath), l.SellerRating.ToString(CultureInfo.InvariantCulture), Esc(l.Story), Esc(l.Location), l.PostedAt.ToString("R", CultureInfo.InvariantCulture), l.ExpiresAt.ToString("R", CultureInfo.InvariantCulture), Esc(l.Title), l.Level.ToString(CultureInfo.InvariantCulture) })).Append('\n');
+                    sb.Append(string.Join("\t", new[] { l.Id, l.EntryId, ((int)l.Category).ToString(CultureInfo.InvariantCulture), ((int)l.Kind).ToString(CultureInfo.InvariantCulture), Esc(l.Name), l.NewPrice.ToString(CultureInfo.InvariantCulture), l.Price.ToString(CultureInfo.InvariantCulture), l.ApparentCondition.ToString("R", CultureInfo.InvariantCulture), l.ActualCondition.ToString("R", CultureInfo.InvariantCulture), ((int)l.Archetype).ToString(CultureInfo.InvariantCulture), l.IsGem ? "1" : "0", Esc(l.SellerNick), Esc(l.AvatarPath), l.SellerRating.ToString(CultureInfo.InvariantCulture), Esc(l.Story), Esc(l.Location), l.PostedAt.ToString("R", CultureInfo.InvariantCulture), l.ExpiresAt.ToString("R", CultureInfo.InvariantCulture), Esc(l.Title), l.Level.ToString(CultureInfo.InvariantCulture), l.Haggled ? "1" : "0", l.Quantity.ToString(CultureInfo.InvariantCulture) })).Append('\n');
                 // Paczki u kuriera OXL: linie "P", żeby kupione, a jeszcze nie nadane rzeczy przetrwały wyjście z gry.
-                foreach (var p in _parcels) sb.Append(string.Join("\t", new[] { "P", ((int)p.Kind).ToString(CultureInfo.InvariantCulture), p.EntryId, Esc(p.Name), p.Condition.ToString("R", CultureInfo.InvariantCulture), p.DueAt.ToString("R", CultureInfo.InvariantCulture), p.NextTry.ToString("R", CultureInfo.InvariantCulture), p.Id, Esc(p.ScamGot), Esc(p.Seller) })).Append('\n');
+                foreach (var p in _parcels) sb.Append(string.Join("\t", new[] { "P", ((int)p.Kind).ToString(CultureInfo.InvariantCulture), p.EntryId, Esc(p.Name), p.Condition.ToString("R", CultureInfo.InvariantCulture), p.DueAt.ToString("R", CultureInfo.InvariantCulture), p.NextTry.ToString("R", CultureInfo.InvariantCulture), p.Id, Esc(p.ScamGot), Esc(p.Seller), p.Count.ToString(CultureInfo.InvariantCulture) })).Append('\n');
                 // Paczki od scammera już u kuriera gry: linie "S" (komunikat przy otwarciu, G73).
                 OXLScamParcels.AppendLines(sb, Esc);
                 File.WriteAllText(DataPath, sb.ToString());
@@ -425,7 +481,7 @@ namespace CMS2026_OXL
                     {
                         // Paczka u kuriera OXL (kupiona, jeszcze nie nadana przez grę)
                         var pf = line.Split('\t');
-                        try { if (pf.Length >= 7) _parcels.Add(new Parcel { Kind = (OXLItemKind)int.Parse(pf[1], CultureInfo.InvariantCulture), EntryId = pf[2], Name = Unesc(pf[3]), Condition = float.Parse(pf[4], CultureInfo.InvariantCulture), DueAt = double.Parse(pf[5], CultureInfo.InvariantCulture), NextTry = double.Parse(pf[6], CultureInfo.InvariantCulture), Id = pf.Length > 7 ? pf[7] : pf[2] + "_" + pf[5], ScamGot = pf.Length > 8 ? Unesc(pf[8]) : "", Seller = pf.Length > 9 ? Unesc(pf[9]) : "" }); }
+                        try { if (pf.Length >= 7) _parcels.Add(new Parcel { Kind = (OXLItemKind)int.Parse(pf[1], CultureInfo.InvariantCulture), EntryId = pf[2], Name = Unesc(pf[3]), Condition = float.Parse(pf[4], CultureInfo.InvariantCulture), DueAt = double.Parse(pf[5], CultureInfo.InvariantCulture), NextTry = double.Parse(pf[6], CultureInfo.InvariantCulture), Id = pf.Length > 7 ? pf[7] : pf[2] + "_" + pf[5], ScamGot = pf.Length > 8 ? Unesc(pf[8]) : "", Seller = pf.Length > 9 ? Unesc(pf[9]) : "", Count = pf.Length > 10 && int.TryParse(pf[10], NumberStyles.Integer, CultureInfo.InvariantCulture, out int pc) ? Math.Max(1, pc) : 1 }); }
                         catch { skipped++; }
                         continue;
                     }
@@ -442,6 +498,8 @@ namespace CMS2026_OXL
                             Story = Unesc(f[14]), Location = Unesc(f[15]), PostedAt = double.Parse(f[16], inv), ExpiresAt = double.Parse(f[17], inv),
                             Title = f.Length > 18 ? Unesc(f[18]) : "",
                             Level = f.Length > 19 && int.TryParse(f[19], NumberStyles.Integer, inv, out int lvl) ? lvl : 1,
+                            Haggled = f.Length > 20 && f[20] == "1",
+                            Quantity = f.Length > 21 && int.TryParse(f[21], NumberStyles.Integer, inv, out int qty) ? Math.Max(1, qty) : 1,
                         });
                     }
                     catch { skipped++; }

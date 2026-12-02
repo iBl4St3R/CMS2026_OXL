@@ -12,7 +12,7 @@ Decyzja użytkownika 2026-12-01. Kod: `ListingSystem.RollPrice`, `ListingSystem.
 
 ## Model
 
-- **Podstawa = wycena gry dla auta w danym stanie, bez naprawy:** `wartość nowego × (0.04 + 0.52 × stan)`. Stan: prawdziwy u Honest i Wrecker, z ogłoszenia u Dealera i Scammera.
+- **Podstawa = wycena gry dla auta w danym stanie, bez naprawy:** `wartość nowego × (0.04 + 0.52 × stan)`. Stan: prawdziwy u Honest, z ogłoszenia u Dealera i Scammera, u Wreckera najwyżej 30% (przy dostawie zawsze wrak, test 2026-12-01).
 - **Rocznik nie wpływa na cenę** (gra go nie liczy; wcześniej kara do 45% za wiek).
 - Mnożnik archetypu (losowy z widełek), szum ±3%, mnożnik trudności (Easy 0.85, Normal 1.0, Hard 1.2).
 - Honest: rabat za każdą ujawnioną usterkę (L1 11%, L2 8%, L3 6%).

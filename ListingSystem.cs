@@ -362,8 +362,8 @@ namespace CMS2026_OXL
 			listing.AvatarPath = avatarPath;
 
 			// ── Nota sprzedawcy ────────────────────────────────────────────────
-			listing.SellerNote = SellerNoteBuilder.BuildNote(listing, rng);
-			string specs = ScammerLies.SpecsSentence(listing, entry);
+			listing.SellerNote = SellerNotes.Build(listing, rng);
+			string specs = ScammerLies.SpecsSentence(listing, entry, rng);
 			if (specs.Length > 0) listing.SellerNote += "\n\n" + specs;
 
             OXLLog.Msg($"[OXL:GEN] {def.Make} {def.Model} {year} | Arch={archetype} L{level} | Rating={rating}★ | Apparent={apparent:P0} Actual={actual:P0} Body={bodyCondition:P0} | Price=${price:N0} Fair=${fairValue:N0} ({(fairValue > 0 ? (float)price / fairValue : 0):F2}x) | Faults={faults} | Color={color} | TTL={ttl:F0}s");
@@ -526,6 +526,9 @@ namespace CMS2026_OXL
             // Dealer i scammer liczą od wyglądu (kłamstwo w cenie), reszta od prawdziwego stanu.
             float baseCondition = (arch == SellerArchetype.Dealer || arch == SellerArchetype.Scammer)
                 ? apparent : actual;
+            // Wrecker przy dostawie zawsze daje wrak ok. 15–37% (GameBridge.ApplyWreckerWear nie patrzy na actual), więc wycena od tego,
+            // co przyjedzie: ogłoszenie "51%" od Wreckera nie może kosztować jak auto 51% (test 2026-12-01: ×1.26 ponad wycenę wraku 32%).
+            if (arch == SellerArchetype.Wrecker) baseCondition = Mathf.Min(baseCondition, 0.30f);
             float basePricef = AsIsValue(def.Value, baseCondition);
 
             // Szerokie, zachodzące na siebie widełki: sama cena nie zdradza sprzedawcy, gracz porównuje ogłoszenia i uczy się,

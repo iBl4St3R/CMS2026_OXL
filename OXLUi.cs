@@ -235,6 +235,11 @@ namespace CMS2026_OXL
         public static string ExportSprite(Sprite sprite, string name, int maxWidth = 288)
         {
             if (sprite == null) return null;
+            // Nazwa od ID z gry (przedmiot, wersja auta), nie od ogłoszenia (2026-12-01): ten sam silnik kupiony drugi raz używa tego samego pliku,
+            // więc folder rośnie najwyżej do liczby przedmiotów w katalogu gry, a nie z każdym zakupem. Poczta BlastCoreOS czyta [img=...] tylko z pliku.
+            foreach (char bad in System.IO.Path.GetInvalidFileNameChars()) name = name.Replace(bad, '_');
+            string existing = System.IO.Path.Combine(Application.dataPath, "..", "Mods", "CMS2026_OXL", "Resources", "Images", "mail", name + ".png");
+            if (System.IO.File.Exists(existing)) return "mail/" + name + ".png";
             try
             {
                 var src = sprite.texture;
@@ -266,7 +271,7 @@ namespace CMS2026_OXL
         }
 
         /// <summary>
-        /// Opisy sprzedawców (SellerNoteBuilder) mają kolory pod dawne ciemne tło (#cccccc, #ffdd88...): na białej stronie znikały (zrzut ss16).
+        /// Opisy sprzedawców (SellerNotes) mają kolory pod dawne ciemne tło (#99ff99, #ffdd88...): na białej stronie znikały (zrzut ss16).
         /// Kolor zostaje jako wskazówka, ale przyciemniony do czytelnego; szarości stają się zwykłym ciemnym tekstem.
         /// </summary>
         public static string ReadableOnWhite(string rich, Color ink)

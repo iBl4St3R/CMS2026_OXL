@@ -61,7 +61,7 @@ namespace CMS2026_OXL
                 if (result == GameBridge.SpawnResult.Success)
                 {
                     GameBridge.ChargeForCar(listing, out _);
-                    OXLMail.SendPurchase($"{listing.Make} {listing.Model} {listing.Year}", listing.SellerNick, listing.Price, "Delivered to your parking lot", listing.InternalId, MarketCatalog.TryGet(GameBridge.ToGameId(listing.InternalId) + "#" + listing.CarConfig, out var ce) ? OXLUi.ExportSprite(MarketCatalog.GetThumbnail(ce), "car_" + listing.InternalId) : null);
+                    OXLMail.SendPurchase($"{listing.Make} {listing.Model} {listing.Year}", listing.SellerNick, listing.Price, "Delivered to your parking lot", listing.InternalId, MarketCatalog.TryGet(GameBridge.ToGameId(listing.InternalId) + "#" + listing.CarConfig, out var ce) ? OXLUi.ExportSprite(MarketCatalog.GetThumbnail(ce), GameBridge.ToGameId(listing.InternalId) + "_" + listing.CarConfig) : null);
                     done?.Invoke(true, $"Bought {listing.Make} {listing.Model} {listing.Year} for ${listing.Price:N0}. It is waiting in your parking lot.");
                 }
                 else

@@ -36,7 +36,7 @@ namespace CMS2026_OXL
         public static Result Send(OXLItemKind kind, string itemId, float condition01, bool instant) => Send(kind, itemId, condition01, instant, 0, null);
 
         /// <summary>hour > 0: konkretna godzina dostaw gry tego dnia (kurier OXL z opóźnieniem, ItemListingSystem); 0 = najbliższa runda. wheelSeed: ID ogłoszenia, z którego opona albo felga dostaje rozmiar (ten sam co na stronie, MarketCatalog.WheelFor).</summary>
-        public static Result Send(OXLItemKind kind, string itemId, float condition01, bool instant, byte hour, string wheelSeed = null)
+        public static Result Send(OXLItemKind kind, string itemId, float condition01, bool instant, byte hour, string wheelSeed = null, int count = 1)
         {
             var r = new Result { Ok = false, Hour = 0, Error = "" };
             try
@@ -45,6 +45,8 @@ namespace CMS2026_OXL
                 if (dm == null) { r.Error = "DeliveryManager not found"; OXLPlugin.Log.Warning($"[OXL:DELIVERY] {r.Error}"); return r; }
 
                 var items = BuildItems(kind, itemId, condition01, wheelSeed);
+                // Aukcja hurtowa (2026-12-01): count takich samych sztuk w jednej paczce (np. 4 opony tego samego rozmiaru, 20 kompletów klocków).
+                if (items != null && count > 1 && kind == OXLItemKind.Part) for (int n = 1; n < count; n++) { var more = BuildItems(kind, itemId, condition01, wheelSeed); if (more != null) items.AddRange(more); }
                 if (items == null || items.Count == 0) { r.Error = $"could not build item '{itemId}'"; OXLPlugin.Log.Warning($"[OXL:DELIVERY] {r.Error}"); return r; }
 
                 if (instant) hour = InstantHour; else if (hour == 0) hour = dm.GetNextDeliveryTime();
@@ -53,7 +55,7 @@ namespace CMS2026_OXL
 
                 var shop = kind == OXLItemKind.Customizable ? Il2CppCMS.UI.Logic.ShopType.DecorationsTools : Il2CppCMS.UI.Logic.ShopType.UsedParts;
                 var delivery = new Delivery(hour, shop, target);
-                // Jedna paczka z przedmiotami z BuildItems (dziś zawsze jeden).
+                // Jedna paczka z przedmiotami z BuildItems (jeden albo count sztuk z aukcji hurtowej).
                 foreach (var item in items)
                 {
                     var di = new DeliveryItem();

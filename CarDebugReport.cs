@@ -58,7 +58,18 @@ namespace CMS2026_OXL
         {
             float k = l.ArchetypeLevel switch { 1 => 0.925f, 2 => 0.95f, _ => 0.98f };
             float m = Mathf.Min(a * k, 0.95f);
-            foreach (var n in new[] { "Engine", "Timing", "Ignition and fuel", "Cooling", "Electrics", "Clutch and gearbox", "Suspension", "Brakes", "Exhaust" }) r.Rows.Add((n, m));
+            var f = l.Faults;
+            // Usterki z opisu są w aucie (GameBridge.FaultHits, od 2026-12-01): te same wartości co u Dealera; elektryka podniesiona progiem odpalania 22%.
+            r.Rows.Add(("Engine", m));
+            if (f.HasFlag(FaultFlags.HeadGasket)) r.Rows.Add(("Cylinder head", 0.04f));
+            r.Rows.Add(("Timing", f.HasFlag(FaultFlags.TimingBelt) ? 0.06f : m));
+            r.Rows.Add(("Ignition and fuel", m));
+            r.Rows.Add(("Cooling", m));
+            r.Rows.Add(("Electrics", f.HasFlag(FaultFlags.ElectricalFault) ? 0.24f : m));
+            r.Rows.Add(("Clutch and gearbox", m));
+            r.Rows.Add(("Suspension", f.HasFlag(FaultFlags.SuspensionWorn) ? 0.15f : m));
+            r.Rows.Add(("Brakes", f.HasFlag(FaultFlags.BrakesGone) ? 0.10f : m));
+            r.Rows.Add(("Exhaust", f.HasFlag(FaultFlags.ExhaustRusted) ? 0.09f : m));
             r.Rows.Add(("Plugs and filters", 0.25f));
             r.Rows.Add(("Tires", a * 0.55f));
             r.Rows.Add(("Rims", a * 0.725f));

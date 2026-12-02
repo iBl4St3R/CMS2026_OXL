@@ -11,7 +11,7 @@ Mod do gry **Car Mechanic Simulator 2027** (Demo; Unity 6000.3, **IL2CPP**, Melo
 
 | Ścieżka | Co tam jest |
 |---|---|
-| `*.cs` (root) | Kod moda, płasko, 29 plików (~730 KB, w tym `SellerNoteBuilder.cs` 261 KB i `ListingSystem.cs` 86 KB). Mapa i przepływ: `Docs/Design/architecture.md`. |
+| `*.cs` (root) | Kod moda, płasko, 30 plików (w tym `ListingSystem.cs` 86 KB, `OXLSite.cs`, `GameBridge.cs`; opisy sprzedawców `SellerNotes.cs` 33 KB). Mapa i przepływ: `Docs/Design/architecture.md`. |
 | `archetypes.md` | Techniczny opis systemu archetypów (v0.3.0). Źródło prawdy dla logiki cen, uczciwości i zużycia. |
 | `Scripts/` | `_build_check.sh` (kompilacja bez gry), `_check.sh` (sprawdzenie skryptu REPL), skrypty REPL `probe_*.cs` / `try_*.cs`. **Wyłączone z kompilacji w csproj.** |
 | `Docs/Research/Port2027.md` | **Co się zmieniło w API gry 2027** (42 błędy, zamienniki, nowe auta, stan BlastCoreOS). Zacznij od tego. |
@@ -28,7 +28,7 @@ Mod do gry **Car Mechanic Simulator 2027** (Demo; Unity 6000.3, **IL2CPP**, Melo
 
 **Nie czytaj i nie zmieniaj:** `bin/`, `obj/`, `.vs/`, `.git/`, `*.sln`, `logo.png`, `archetypes.png`. `CMS2026_OXL.csproj` tylko, gdy zadanie tego wymaga.
 
-**Duże pliki czytaj wyłącznie grepem i zakresami:** `SellerNoteBuilder.cs`, `ListingSystem.cs`, `OXLSite.cs`, `GameBridge.cs`.
+**Duże pliki czytaj wyłącznie grepem i zakresami:** `ListingSystem.cs`, `OXLSite.cs`, `GameBridge.cs`.
 
 ### Wiedza wspólna (tylko odczyt, w innych repo użytkownika)
 
@@ -58,9 +58,10 @@ Zakazy edycji poza repo są też w `.claude/settings.json` (deny `Edit` dla Blas
 ## Jak szukać (oszczędnie)
 
 1. Po zimnym starcie: ten plik, **pierwsza linia `Docs/ZADANIE.md`** (`[ … ]`, wiadomość użytkownika, ma pierwszeństwo), to, co zadanie wskazuje.
+   - **Sprawdź przy starcie (dopisane 2026-12-01, usuń po załatwieniu):** czy BlastCoreOS dodał koła wersji do `BlastCoreGameCarVersion` (prośba `Docs/ForOtherRepos/BlastCoreOS_wheelAvailability.md`, `BACKLOG.md` "Prośby do BlastCoreOS" 2). Szybko: `grep -nE "WheelsAvailable|FrontRim" "C:/Users/usmat/source/repos/BlastCoreOS/09 AutoFreaks/BlastCoreGameDataAPI.cs"` i wpis w `BlastCoreOS/Docs/Design/modules.md`. Jest: powiedz użytkownikowi, przepnij `MarketCatalog` na `v.Available` (refleksja, zapas na stare `VersionsWithMissingWheels`), goal, usuń ten punkt i plik z `ForOtherRepos`. Nie ma: wspomnij jednym zdaniem i idź dalej.
 2. Port: `Docs/Research/Port2027.md`, potem `bash Scripts/_build_check.sh`.
 3. Gra: zrzut grepem; potem `Docs/Research/ConsoleScripts.md` (czy użytkownik już to badał w 2026); gdy sygnatura nie wystarcza, skrypt REPL w `Scripts/`.
-4. Logika ogłoszeń: najpierw `archetypes.md`, potem grep w `ListingSystem.cs` / `SellerNoteBuilder.cs`.
+4. Logika ogłoszeń: najpierw `archetypes.md`, potem grep w `ListingSystem.cs` / `SellerNotes.cs` (opisy, `Docs/Design/sellerNotes.md`).
 
 ## Twarde zasady moda (naruszenie = mod się nie włączy albo psuje grę)
 
@@ -111,4 +112,6 @@ Instrukcja: `C:\Users\usmat\source\repos\CMS2026-Simple-Console\Docs\AgentBridge
 
 ## Stan projektu
 
-Wersja **0.7.0** (**wydana 2026-11-28**, CMS 2027), `MelonGame` 2027. Stan 2026-11-28: OXL to tylko strona `oxl.com` w przeglądarce BlastCoreOS (stary panel `OXLPanel` usunięty, rynek aut w `OXLCarMarket`). **Wszystko z danych gry** (`site.md` 19): auta, wersje, ceny, kolory, części, klasyfikacja zużycia; bez `car_spec.json`, list aut i starych paczek 2026. Zakładka Parts ze wszystkimi częściami (silniki na stojak w całości, opony i felgi z rozmiarem, ceny silników z części), scammer z komunikatem przy paczce, kurier OXL z kalendarzem, bank Redline, poczta, Geargle, "Check on wiki" (AutoFreaks), ogłoszenia per zapis gry (`OXLSaveSlot`, katalog zapisu BlastCoreOS). Testy agent robi sam przez Agent Bridge. **Wymaga BlastCoreOS 0.3.0** (API danych gry, kalendarza, katalogu zapisu; wydany razem z OXL 0.7.0). Paczka zdjęć osobno: CarPhotos BASE v2. Kolejne wydania: `Docs/Release.md` (checklista, `Docs/NexusOpis.md`, `README.md`).
+Wersja **0.7.0** (**wydana 2026-11-28**, CMS 2027), `MelonGame` 2027. Stan 2026-11-28: OXL to tylko strona `oxl.com` w przeglądarce BlastCoreOS (stary panel `OXLPanel` usunięty, rynek aut w `OXLCarMarket`). **Wszystko z danych gry** (`site.md` 19): auta, wersje, ceny, kolory, części, klasyfikacja zużycia; bez `car_spec.json`, list aut i starych paczek 2026. Zakładka Parts ze wszystkimi częściami (silniki na stojak w całości, opony i felgi z rozmiarem, ceny silników z części), scammer z komunikatem przy paczce, kurier OXL z kalendarzem, bank Redline, poczta, Geargle, "Check on wiki" (AutoFreaks), ogłoszenia per zapis gry (`OXLSaveSlot`, katalog zapisu BlastCoreOS). Testy agent robi sam przez Agent Bridge. **Wymaga BlastCoreOS 0.2.1** (API danych gry, kalendarza, katalogu zapisu; wydany razem z OXL 0.7.0; wcześniej błędnie "0.3.0"). Paczka zdjęć osobno: CarPhotos BASE v2. Kolejne wydania: `Docs/Release.md` (checklista, `Docs/NexusOpis.md`, `README.md`).
+
+**0.7.1 (przygotowane 2026-12-02, wydaje użytkownik, lista zmian w `CHANGELOG.md` "0.7.1"):** nowe ceny aut od wyceny gry (`Docs/Design/carPrices.md`), Honest jako "strzał", opony i wnętrze przy dostawie, ukryte wady, opisy i tytuły od nowa (`SellerNotes.cs`, `Docs/Design/sellerNotes.md`, stary `SellerNoteBuilder.cs` usunięty), rozmowa ze sprzedawcą przez pocztę (`SellerChat.cs`, `sellerChat.md`), aukcje hurtowe (`bulkLots.md`), zakładka Debug, "< Back" i wątki poczty z nowszym BlastCoreOS (BlastCoreOS 0.2.2, przez refleksję, działa też z 0.2.1). Wszystkie goale do G102 zaliczone, następny G103.

@@ -74,6 +74,57 @@ namespace CMS2026_OXL
             return $"{reason}{cond} {style}";
         }
 
+        // ── Aukcja hurtowa (2026-12-01, Docs/Design/bulkLots.md): historia zapasu, uczciwy stan w procentach, cena za sztukę ──
+        // W przedmiotach opisy nie kłamią, więc stan w tekście = stan w paczce. Teksty po angielsku, bez myślników.
+        public static string LotStory(ItemListing l, Random rng)
+        {
+            string P(params string[] p) => p[rng.Next(p.Length)];
+            int q = l.Quantity, pct = (int)Math.Round(l.ApparentCondition * 100f), years = 2 + rng.Next(7);
+            string n = l.Name, each = "$" + (l.Price / Math.Max(1, q)).ToString("N0");
+            string story = l.Archetype switch
+            {
+                SellerArchetype.Wrecker => P(
+                    $"Clearing out an old workshop and found {q} of these ({n}) on a shelf. They have been there for {years} years, dusty but never fitted.",
+                    $"Garage clearance. {q}x {n}, bought for a project that never happened. Stored in a damp shed, so the boxes look rough.",
+                    $"Found a crate with {q} {n} in the barn. No idea how old, the boxes are faded, the parts look fine."),
+                SellerArchetype.Dealer => P(
+                    $"Surplus stock from our parts counter: {q}x {n}, new old stock, boxed.",
+                    $"Bulk lot of {q}x {n}. Overstock from a closed down garage, sealed boxes.",
+                    $"Trade lot: {q}x {n}, never fitted, ideal for a workshop."),
+                _ => P(
+                    $"My late dad ran a small garage and I found {q} of these ({n}) in his storeroom. Never used, sitting in the box for {years} years, a bit dusty.",
+                    $"Ordered too many for a fleet job that got cancelled. {q}x {n}, never fitted, kept indoors for {years} years.",
+                    $"Bought {q}x {n} in bulk when they were on offer, then sold the cars. They have been in the box in my garage ever since.",
+                    $"Found a whole box: {q}x {n}. They were left over from my uncle's workshop, untouched for {years} years."),
+            };
+            string cond = l.Archetype switch
+            {
+                SellerArchetype.Wrecker => $"Some boxes are damaged, I would call them around {pct} percent.",
+                SellerArchetype.Dealer => $"Condition {pct} percent, as new.",
+                _ => P($"A bit dusty from storage, but I would honestly call them {pct} percent.", $"Boxes are a little worn, the parts themselves are about {pct} percent.", $"I checked a few, they look like {pct} percent to me."),
+            };
+            string price = l.Archetype switch
+            {
+                SellerArchetype.Dealer => $"Works out at {each} each. Whole lot only.",
+                SellerArchetype.Wrecker => $"That is {each} each. Take them all, I am not splitting.",
+                _ => P($"That is only {each} each. I would rather they all go to one person.", $"Works out at {each} each, sold as one lot.", $"Around {each} a piece, all in one box."),
+            };
+            return $"{story} {cond} {price}";
+        }
+
+        public static string LotTitle(ItemListing l, Random rng)
+        {
+            string P(params string[] p) => p[rng.Next(p.Length)];
+            int q = l.Quantity;
+            string n = l.Name;
+            return l.Archetype switch
+            {
+                SellerArchetype.Dealer => P($"{q}x {n}, new old stock, bulk lot", $"Bulk {q}x {n}, boxed, trade lot", $"{q}x {n} surplus stock"),
+                SellerArchetype.Wrecker => P($"{q}x {n}, workshop clearance", $"Box of {q} {n}, as found", $"{q}x {n} from an old garage"),
+                _ => P($"{q}x {n}, unused, still boxed", $"Box of {q} {n}, never fitted", $"{q}x {n}, old stock, all in one lot", $"Job lot: {q}x {n}"),
+            };
+        }
+
         public static string ConditionWord(float c) =>
             c >= 0.85f ? "like new" :
             c >= 0.70f ? "very good" :
@@ -97,19 +148,48 @@ namespace CMS2026_OXL
             return string.Format(pool[rng.Next(pool.Length)], name, (name ?? "").ToUpperInvariant());
         }
 
-        /// <summary>Tytuł auta pisany przez sprzedawcę; seed z ID ogłoszenia, więc stały między odświeżeniami.</summary>
-        public static string CarTitle(string make, string model, int year, SellerArchetype a, int seed)
+        /// <summary>
+        /// Tytuł auta pisany przez sprzedawcę; seed z ID ogłoszenia, więc stały między odświeżeniami (lista i strona auta).
+        /// Użytkownik 2026-12-01: tytuł nie może zdradzać archetypu wprost (dawne "honest car"). Część tytułów każdego sprzedawcy
+        /// to wspólna neutralna pula, reszta w jego stylu, a styl zależy od poziomu: Dealer L1 krzyczy (* PERFECT * WARRANTY *),
+        /// L2 rzadko, L3 prawie nigdy (wygląda jak pasjonat); Scammer L1 zawsze krzyczy, L2 czasem, L3 wygląda zwyczajnie.
+        /// </summary>
+        public static string CarTitle(CarListing l, int seed)
         {
             var rng = new Random(seed);
-            string car = $"{make} {model} {year}";
-            string[] pool = a switch
+            string car = $"{l.Make} {l.Model} {l.Year}", mm = $"{l.Make} {l.Model}", model = l.Model, CAR = car.ToUpperInvariant();
+            string col = ScammerLies.ShownColor(l).ToLowerInvariant();
+            int lv = Math.Max(1, Math.Min(3, l.ArchetypeLevel));
+            string Pick(params string[] p) => p[rng.Next(p.Length)];
+
+            // Neutralne: tak pisze każdy, więc tytuł sam nic nie mówi.
+            string Neutral() => Pick(car, $"{mm}, {l.Year}", $"{l.Year} {mm} for sale", $"{car}, {col}", $"{mm} {l.Year}, private sale", $"{col} {mm}", $"{l.Year} {model}");
+
+            double neutralShare = (l.Archetype, lv) switch
             {
-                SellerArchetype.Honest => new[] { "{0}, honest car, see description", "{0} daily driver, known history", "Selling my {0}" },
-                SellerArchetype.Wrecker => new[] { "{0} needs some love", "{0} project car, sold as is", "{0} sat for years, cheap" },
-                SellerArchetype.Dealer => new[] { "{1} * FULL SERVICE * LOW MILES * SWAP", "{1} * IMPORTED * FIRST OWNER *", "{1} * PERFECT * WARRANTY * FINANCE" },
-                _ => new[] { "{0} PERFECT CONDITION NO RUST urgent!!!", "{0} like new, cheap, must go today", "{0} 100% original, first come first served" },
+                (SellerArchetype.Scammer, 1) => 0.0,
+                (SellerArchetype.Dealer, 1) => 0.15,
+                (SellerArchetype.Scammer, 2) => 0.3,
+                _ => 0.45,
             };
-            return string.Format(pool[rng.Next(pool.Length)], car, car.ToUpperInvariant());
+            if (rng.NextDouble() < neutralShare) return Neutral();
+
+            return (l.Archetype, lv) switch
+            {
+                (SellerArchetype.Honest, 1) => Pick($"Selling my {model}", $"My {col} {mm}", $"Our family {mm}", $"{mm}, first car, well loved", $"Mum's old {model}", $"{model}, reliable little car"),
+                (SellerArchetype.Honest, 2) => Pick($"{car}, serviced, known history", $"{car} daily driver", $"{mm}, regular servicing", $"{car}, details inside", $"Tidy {model}, sensible price"),
+                (SellerArchetype.Honest, _) => Pick($"{car}, long term owner", $"{car}, documented history", $"{mm}, receipts from new", $"{car}, owner of many {model}s", $"{car}, maintained by the book"),
+                (SellerArchetype.Wrecker, 1) => Pick($"{car}, not running", $"Grandad's old {model}", $"{car}, barn find", $"Old {model}, needs to go", $"{mm} garage find"),
+                (SellerArchetype.Wrecker, 2) => Pick($"{car} non runner, project", $"{car}, spares or repair", $"{mm} donor car", $"Project {model}, cheap"),
+                (SellerArchetype.Wrecker, _) => Pick($"{car}. As is", $"{mm}, trade sale", $"{car}, spares", $"{mm} non runner"),
+                // Dealer: L1 krzyczy hasłami, L2 elegancka reklama z rzadkim hasłem, L3 jak pasjonat.
+                (SellerArchetype.Dealer, 1) => Pick($"{CAR} * PERFECT * WARRANTY *", $"{CAR} * IMPORTED * FIRST OWNER *", $"{CAR} * FULL SERVICE * LOW MILES * SWAP", $"*** {CAR} *** MINT *** FINANCE", $"{CAR} * LIKE NEW * PX WELCOME *", $"Stunning {car}!!! Must see!!!"),
+                (SellerArchetype.Dealer, 2) => rng.NextDouble() < 0.2 ? Pick($"{CAR} * FULL SERVICE HISTORY *", $"{car} * WARRANTY AVAILABLE *") : Pick($"Stunning {car}", $"{car}, immaculate, finance available", $"Exceptional {mm}, fully prepared", $"{car}, superb condition throughout"),
+                (SellerArchetype.Dealer, _) => Pick($"{car}, cherished example", $"{car}, garaged, low use", $"{mm}, one of the best", $"{car}, original and unmolested", $"{car}, collector owned"),
+                (SellerArchetype.Scammer, 1) => Pick($"{car} PERFECT CONDITION NO RUST urgent!!!", $"{CAR} LIKE NEW!!! CHEAP!!!", $"{car} 100% original, first come first served!!!", $"!!! {CAR} !!! MUST GO TODAY !!!", $"{car} BEST PRICE ON OXL NO SCAM!!!"),
+                (SellerArchetype.Scammer, 2) => Pick($"{car} like new, cheap, must go today", $"{car}, urgent sale, very good condition", $"{car} low miles, quick sale", $"{mm}, must sell this week"),
+                _ => Pick($"{car}, careful owner, full history", $"{car}, garaged, low miles", $"{mm}, well kept, ready to drive", $"{car}, one owner from new"),
+            };
         }
 
         // ── Odpowiedź sprzedawcy na "Message seller" (mail) ───────────────────────────

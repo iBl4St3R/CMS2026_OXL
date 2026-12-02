@@ -74,12 +74,23 @@ namespace CMS2026_OXL
         public static int ShownHp(CarListing l, MarketEntry e) => e == null || e.Hp <= 0 ? 0 : l != null && l.FakeHpMult > 0f ? (int)Math.Round(e.Hp * l.FakeHpMult) : e.Hp;
 
         /// <summary>
-        /// Zdanie z "danymi" auta dopisywane do opisu scammera L2/L3. Miesza prawdę z kłamstwem (wersja, silnik, moc, kolor tak jak na stronie),
-        /// więc niezgodność nie rzuca się w oczy samym istnieniem zdania. Pusty tekst dla innych.
+        /// Zdanie z danymi auta na końcu opisu (wersja, silnik, moc, kolor tak jak na stronie). Scammer L2/L3 miesza w nim prawdę z kłamstwem.
+        /// Od 2026-12-01 piszą je też inni sprzedawcy (z prawdziwymi danymi), a scammer nie zawsze (użytkownik: samo "Full specification"
+        /// zdradzało scammera). Gracz ma sprawdzić, czy dane się zgadzają, nie czy zdanie jest. Sformułowanie losowe, niezależne od archetypu.
         /// </summary>
-        public static string SpecsSentence(CarListing l, MarketEntry e)
+        public static string SpecsSentence(CarListing l, MarketEntry e, Random rng)
         {
-            if (l == null || l.Archetype != SellerArchetype.Scammer || l.ArchetypeLevel < 2) return "";
+            if (l == null || e == null) return "";
+            double chance = (l.Archetype, l.ArchetypeLevel) switch
+            {
+                (SellerArchetype.Scammer, 1) => 0.0,
+                (SellerArchetype.Scammer, _) => 0.75,
+                (SellerArchetype.Honest, 1) => 0.25,
+                (SellerArchetype.Honest, _) => 0.65,
+                (SellerArchetype.Dealer, _) => 0.65,
+                _ => 0.25,
+            };
+            if (rng.NextDouble() >= chance) return "";
             var parts = new List<string>();
             string ver = ShownVersion(l, e), eng = ShownEngine(l, e);
             int hp = ShownHp(l, e);
@@ -87,9 +98,9 @@ namespace CMS2026_OXL
             if (eng.Length > 0) parts.Add($"{eng} engine");
             if (hp > 0) parts.Add($"{hp} HP");
             parts.Add($"{ShownColor(l).ToLowerInvariant()} paint");
-            return l.ArchetypeLevel == 2
-                ? $"Specs: {string.Join(", ", parts)}. Very fast car, you will see."
-                : $"Full specification: {string.Join(", ", parts)}. All documents in order.";
+            string list = string.Join(", ", parts);
+            string[] forms = { $"Full specification: {list}.", $"Specs: {list}.", $"For the record: {list}.", $"Details: {list}.", $"It is {list}." };
+            return forms[rng.Next(forms.Length)];
         }
     }
 }

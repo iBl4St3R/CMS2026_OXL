@@ -4,7 +4,7 @@ using System;
 using System.Linq;
 
 [assembly: MelonInfo(typeof(CMS2026_OXL.OXLPlugin),
-    "CMS2026_OXL", "0.7.0", "iBlaster")]
+    "CMS2026_OXL", "0.7.1", "iBlaster")]
 [assembly: MelonGame("Red Dot Games", "Car Mechanic Simulator 2027 Demo")]
 [assembly: MelonGame("Red Dot Games", "Car Mechanic Simulator 2027")]
 

@@ -75,6 +75,9 @@ namespace CMS2026_OXL
         // -1 = ogłoszenie sprzed tej zmiany, liczba losowana przy dostawie (GameBridge.RollHiddenFlaws).
         public int HiddenFlaws { get; set; } = -1;
 
+        // Sprzedawca już odpowiedział na "Can you go lower?" (SellerChat, 2026-12-01): drugi raz nie obniża. listings.dat: haggled=1.
+        public bool Haggled { get; set; }
+
         /// <summary>Uczciwa wartość rynkowa na podstawie actual condition + roku. Niezależna od archetype.</summary>
         public int FairValue { get; set; }
 

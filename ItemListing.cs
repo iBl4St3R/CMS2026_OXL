@@ -18,6 +18,8 @@ namespace CMS2026_OXL
         public SellerArchetype Archetype;
         public int Level = 1;               // poziom sprzedawcy; przedmioty mają scammerów tylko L1 i L2 (scammer.md 5)
         public bool IsGem;                  // rzadka perełka: dobry stan, niska cena
+        public bool Haggled;                // sprzedawca już odpowiedział na "Can you go lower?" (SellerChat), items.dat kolumna 21
+        public int Quantity = 1;            // aukcja hurtowa (2026-12-01): tyle sztuk w jednej paczce, Price = cena za wszystkie; items.dat kolumna 22
         public string SellerNick = "";
         public string AvatarPath = "";
         public int SellerRating;            // 1..5
