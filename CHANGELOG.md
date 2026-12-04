@@ -1,5 +1,9 @@
 # OXL (Online eX-Owner Lies) Changelog
 
+## Unreleased
+
+* Listings you have not seen yet get a red NEW badge on the photo (list rows and cards). A listing counts as seen once it was on screen, even if you just scrolled past it, or when you opened it. Stored per game save; listings that already exist when you update are treated as seen.
+
 ## 0.7.1 (Car Mechanic Simulator 2027)
 
 No clean install needed: listings and parcels from 0.7.0 load as before (new fields default to old behaviour). Just replace `CMS2026_OXL.dll`.

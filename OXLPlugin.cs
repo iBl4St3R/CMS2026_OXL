@@ -57,12 +57,14 @@ namespace CMS2026_OXL
         // Wyjście ze sceny garażu (menu, inna lokacja): ogłoszenia przedmiotów przestają tykać. Inne doładowywane sceny nie wyłączają.
         public override void OnSceneWasUnloaded(int buildIndex, string sceneName)
         {
-            if (sceneName != null && sceneName.ToLower().Contains("garage")) { _inGarage = false; OXLSaveSlot.Reset(); }
+            if (sceneName != null && sceneName.ToLower().Contains("garage")) { _inGarage = false; try { OXLSeen.Leave(); } catch (Exception ex) { Log.Warning($"[OXL:SEEN] leave failed: {ex.Message}"); } OXLSaveSlot.Reset(); }
         }
 
         public override void OnUpdate()
         {
             OXLWebPage.Tick(UnityEngine.Time.deltaTime);
+            try { OXLSeen.Tick(); }
+            catch (Exception ex) { Log.Warning($"[OXL:SEEN] Tick failed: {ex.Message}"); }
             try { CarPhotoPack.Tick(); }
             catch (Exception ex) { Log.Warning($"[OXL:PHOTO] Tick failed: {ex.Message}"); }
             if (_inGarage)

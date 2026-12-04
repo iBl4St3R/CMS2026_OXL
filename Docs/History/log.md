@@ -74,3 +74,4 @@
 - 2026-12-01: G99 i G101 zaliczone przez użytkownika (rozmowa i wątki w poczcie działają, "fajnie to wyszło").
 - 2026-12-01: aukcje hurtowe (`Docs/Design/bulkLots.md`): `Quantity` w ItemListing (items.dat kol. 22, paczka "P" pole 10), `OXLDelivery.Send(count)`, teksty `ItemStoryBuilder.LotStory/LotTitle`. G102.
 - 2026-12-01: G102 zaliczony przez użytkownika (4 koła w paczce). Koniec dnia: CHANGELOG "Unreleased", stan w CLAUDE.md i Release.md, wszystkie goale zamknięte (następny G103).
+- 2026-12-02: znaczek NEW na niewidzianych ogłoszeniach (`OXLSeen.cs`, `site.md` 20, plik `seen.dat` per zapis). Widoczność z `ctx.GetScroll`, strona porzucona = tło bez rodzica (`VisualElement.parent` przez refleksję). G103.

@@ -191,3 +191,11 @@ Stopka jak w oficjalnym serwisie: linki, "Supported by" z logo banku Redline (pl
 1. Mod buduje aukcje wyłącznie z danych gry: auto, wersja, rocznik, kolory, cena bazowa (`carValue` wersji), części, klasyfikacja zużycia. **Żadnych `car_spec.json`, list aut w kodzie (`CarDefs`), ręcznych map ID (`ToGameId`) ani metadanych starych paczek 2026.** Nowe auto z aktualizacji gry działa bez zmian w modzie.
 2. Zdjęcia: tylko paczka 2027 (`CarPhotoPack`, `CarPhotos/{carId}/...`); auto bez paczki ma zdjęcie z gry ze znaczkiem STOCK PHOTO. Paczkę zdjęć użytkownik dostarczy później.
 3. Usunięte 2026-11-28: `CarSpecLoader.cs` (z rejestrem kolorów), `CarPhotoLoader.cs` (paczki `CarImages_LOWRES`/`MEDRES`), `PhotoCondition.cs`, `CarDefs`, ścieżka cen z JSON w `ListingSystem.RollPrice`, pole `ImageFolder`, komenda `oxl_memory`.
+
+## 20. Znaczek NEW na niewidzianych ogłoszeniach (użytkownik 2026-12-02)
+
+1. Wiersz listy i karta (strona główna, "See also") mają czerwony znaczek **NEW** w prawym górnym rogu zdjęcia, dopóki gracz nie zobaczył ogłoszenia.
+2. "Widział" = co najmniej połowa wiersza/karty była w oknie przeglądarki (wystarczy przewinąć obok, także szybko: liczy się cały zakres przewinięty między klatkami) albo gracz otworzył ogłoszenie. Ogłoszenie na innej stronie listy (`page=2`) albo niżej, niż gracz przewinął, zostaje NEW.
+3. Znaczek zostaje do następnego zbudowania strony (nawigacja, filtr, odświeżenie), żeby gracz zdążył go zauważyć. Nowe ogłoszenie z generatora (co godzinę gry) po odświeżeniu ma NEW.
+4. Stan per zapis gry: `seen.dat` w katalogu zapisu OXL (`OXLSaveSlot`), jeden klucz na linię (`car:ID`, `item:ID`), tylko aktywne ogłoszenia. Brak pliku (stary zapis, pierwsze uruchomienie wersji) = wszystkie bieżące ogłoszenia uznane za widziane, bez zalewu znaczków. Zapis co 2 s po zmianie i przy wyjściu z garażu.
+5. Przeglądarka bez `GetScroll` (BlastCoreOS 0.2.1): liczy się tylko to, co mieści się w oknie od góry. Przejście w tym oknie na inny adres kończy liczenie (przewijanie innej strony nie oznacza ogłoszeń OXL).

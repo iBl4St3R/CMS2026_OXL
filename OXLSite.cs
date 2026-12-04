@@ -156,6 +156,7 @@ namespace CMS2026_OXL
             string path = (ctx.Path ?? "").Trim('/');
             string first = path.Split('/')[0].ToLowerInvariant();
             MarketCatalog.EnsureBuilt();
+            OXLSeen.BeginPage(panel, ctx, bg);
 
             float cw = Math.Min(MaxContentW, W - 2 * Gap);
             float cx = (W - cw) / 2f;
@@ -275,6 +276,7 @@ namespace CMS2026_OXL
         private sealed class Row
         {
             public string Title = "", Location = "", When = "", Params = "", Url = "", Group = "";
+            public string Key = "";   // klucz "widziane" (OXLSeen): car:ID / item:ID
             public int Price;
             public double Hours, Order;
             public Sprite Sprite;
@@ -325,7 +327,7 @@ namespace CMS2026_OXL
                     Category = MarketCategory.Cars,
                     Title = ItemStoryBuilder.CarTitle(l, OXLUi.StableHash(l.InternalId)),
                     Location = l.Location, When = Ends(h), Params = ps,
-                    Price = l.Price, Hours = h, Order = i, Sprite = sp, Photo = CarPhotoPack.Photos(l).FirstOrDefault(), Url = $"{Host}/car/{l.InternalId}", Group = l.Make,
+                    Price = l.Price, Hours = h, Order = i, Sprite = sp, Photo = CarPhotoPack.Photos(l).FirstOrDefault(), Url = $"{Host}/car/{l.InternalId}", Key = OXLSeen.CarKey(l.InternalId), Group = l.Make,
                     Featured = l.Archetype == SellerArchetype.Dealer && l.ArchetypeLevel >= 2,
                     Make = l.Make, Model = l.Model, Drive = e?.Drive ?? "", Year = l.Year, Miles = l.Mileage, Hp = shownHp, Stated = l.ApparentCondition,
                 });
@@ -345,7 +347,7 @@ namespace CMS2026_OXL
                     Category = l.Category, Title = string.IsNullOrEmpty(l.Title) ? l.Name : l.Title, Location = l.Location, When = Posted(l.PostedAt),
                     Params = (l.HasCondition ? $"{ItemListingSystem.ShownName(l)}  |  Condition: {ItemStoryBuilder.ConditionWord(l.ApparentCondition)}" : ItemListingSystem.ShownName(l)) + (MarketCatalog.WheelText(e, l.Id) is string ws && ws.Length > 0 ? $"  |  {ws}" : ""),
                     Price = l.Price, Hours = (l.ExpiresAt - now) / 3600.0, Order = l.PostedAt, Sprite = e != null ? MarketCatalog.GetThumbnail(e) : null,
-                    Url = $"{Host}/item/{l.Id}", Group = group, Featured = l.Archetype == SellerArchetype.Dealer && OXLUi.StableHash(l.Id) % 2 == 0,
+                    Url = $"{Host}/item/{l.Id}", Key = OXLSeen.ItemKey(l.Id), Group = group, Featured = l.Archetype == SellerArchetype.Dealer && OXLUi.StableHash(l.Id) % 2 == 0,
                     Stated = l.HasCondition ? l.ApparentCondition : -1f,
                 };
             }).ToList();
@@ -368,6 +370,8 @@ namespace CMS2026_OXL
                 OXLUi.Text(panel, box, "STOCK PHOTO", 14f, 14f, 84f, 18f, White, 9, true, TextAnchor.MiddleCenter);
             }
             if (r.Featured) { OXLUi.Box(box, 8f, 8f + ph - 26f, 92f, 26f, FeaturedBg); OXLUi.Text(panel, box, "FEATURED", 8f, 8f + ph - 26f, 92f, 26f, Dark, 12, true, TextAnchor.MiddleCenter); }
+            NewBadge(panel, box, r, 8f + pw - 58f, 14f);
+            OXLSeen.Register(panel, r.Key, y, y + RowH);
             float tx = pw + 28f, tw = w - tx - 220f;
             OXLUi.Text(panel, box, r.Title, tx, 18f, tw, 62f, Dark, 20, false, TextAnchor.UpperLeft, true);
             OXLUi.Text(panel, box, $"{r.Location}  |  {r.When}", tx, 104f, tw, 22f, Muted, 14);
@@ -391,12 +395,22 @@ namespace CMS2026_OXL
                 OXLUi.Text(panel, box, "STOCK PHOTO", 8f, 8f, 84f, 18f, White, 9, true, TextAnchor.MiddleCenter);
             }
             if (r.Featured) { OXLUi.Box(box, 0f, ih - 24f, 84f, 24f, FeaturedBg); OXLUi.Text(panel, box, "FEATURED", 0f, ih - 24f, 84f, 24f, Dark, 11, true, TextAnchor.MiddleCenter); }
+            NewBadge(panel, box, r, w - 58f, 8f);
+            OXLSeen.Register(panel, r.Key, y, y + h);
             OXLUi.Text(panel, box, r.Title, 14f, ih + 10f, w - 28f, 44f, Dark, 15, false, TextAnchor.UpperLeft, true);
             OXLUi.Text(panel, box, $"${r.Price:N0}", 14f, ih + 58f, w - 28f, 26f, Dark, 18, true);
             OXLUi.Text(panel, box, r.Location, 14f, ih + 90f, w - 28f, 20f, Muted, 13);
             OXLUi.Text(panel, box, r.When, 14f, ih + 110f, w - 28f, 20f, Muted, 13);
             string url = r.Url;
             OXLUi.Clickable(panel, ctx, box, White, RowHover, () => ctx.Navigate(url));
+        }
+
+        // "NEW": ogłoszenie, którego gracz jeszcze nie widział (OXLSeen, site.md 20). Prawy górny róg zdjęcia, czerwony, żeby nie mylić z FEATURED.
+        private static void NewBadge(UIPanel panel, object box, Row r, float x, float y)
+        {
+            if (!OXLSeen.IsNew(r.Key)) return;
+            OXLUi.Box(box, x, y, 50f, 20f, BadInk, 2f);
+            OXLUi.Text(panel, box, "NEW", x, y, 50f, 20f, White, 11, true, TextAnchor.MiddleCenter);
         }
 
         private static float CardHeight(float w) => w * 0.70f + 140f;
@@ -704,6 +718,7 @@ namespace CMS2026_OXL
         private static float ItemPage(UIPanel panel, BlastCoreWebPageContext ctx, object root, float cx, float cw, float y, string id)
         {
             var l = ItemListingSystem.Find(id);
+            if (l != null) OXLSeen.Mark(OXLSeen.ItemKey(l.Id));   // otwarte ogłoszenie = widziane
             if (l == null)
             {
                 OXLUi.Box(root, cx, y, cw, 160f, White, 4f);
@@ -853,6 +868,7 @@ namespace CMS2026_OXL
             var backend = OXLWebPage.Backend;
             var l = backend?.GetActiveListings()?.FirstOrDefault(x => x != null && string.Equals(x.InternalId, id, StringComparison.OrdinalIgnoreCase));
             if (l == null && _delivering.TryGetValue(panel, out var dl) && string.Equals(dl.InternalId, id, StringComparison.OrdinalIgnoreCase)) l = dl;
+            if (l != null) OXLSeen.Mark(OXLSeen.CarKey(l.InternalId));   // otwarte ogłoszenie = widziane
             string back = Host + "/cars";
             if (l == null)
             {
